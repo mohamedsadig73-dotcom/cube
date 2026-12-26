@@ -66,7 +66,7 @@ main{position:relative}
 #toast{position:absolute;inset-inline:16px;bottom:12px;display:grid;justify-items:center;pointer-events:none}
 #toast span{background:var(--deck);color:var(--on);border-radius:14px;padding:8px 16px;font-size:15px;max-width:44ch;text-align:center;text-wrap:balance}
 #toast span:empty{display:none}#toast.bad span{background:var(--hot);color:var(--hotink)}
-#install{position:absolute;top:8px;left:50%;transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:14px;background:var(--hot);color:var(--hotink);font-weight:600;white-space:nowrap}body:has(#chips:not([hidden])) #install{display:none}
+#install{position:absolute;top:8px;left:50%;transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:14px;background:var(--hot);color:var(--hotink);font-weight:600;white-space:nowrap}body:has(#chips:not([hidden]),#text.p) #install{display:none}
 #wait{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 </style>
 <main>
@@ -89,8 +89,12 @@ main{position:relative}
 #say{font-weight:600;font-size:19px;line-height:1.4;text-wrap:balance}#why{font-size:15px;color:var(--soft)}#say+#why{margin-top:3px}
 #text{min-height:76px}
 #chips{direction:ltr;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
-.chip{direction:ltr;min-width:38px;padding:3px 8px;border-radius:9px;background:var(--deck2);text-align:center;font-weight:600;font-size:17px}
-.chip.d{opacity:.4}.chip.c{background:var(--hot);color:var(--hotink)}
+.chip{position:relative;width:40px;padding:3px;border-radius:10px;background:var(--deck2);text-align:center;font-weight:600;font-size:14px;line-height:1.3}
+.chip svg,#pic svg{display:block;width:100%;height:auto;overflow:visible}
+.mv .t{fill:#fff;opacity:.2}.mv .s{fill:#f4fbfa}.mv .a{fill:none;stroke:#07333b;stroke-width:3.2;stroke-linecap:round;marker-end:url(#tip)}.mv .k{fill:var(--deck2)}
+.chip.d{opacity:.35}.chip.c{background:var(--hot);color:var(--hotink)}.chip.c .t{fill:#2b0214;opacity:.3}.chip.c .k{fill:#d63f7b}
+#text{display:grid;grid-template-columns:minmax(0,1fr);gap:0 12px;align-content:start}#text.p{grid-template-columns:64px minmax(0,1fr)}#text.p #why{grid-column:2}
+#pic{position:relative;grid-row:1/3;width:64px;height:64px;padding:5px;border-radius:14px;background:var(--hot)}#pic .t{fill:#2b0214;opacity:.3}#pic .k{fill:#d63f7b}
 #keys{display:flex;gap:8px;align-items:stretch}
 #keys button{flex:1 1 0;min-height:56px;border-radius:14px;background:var(--key);color:var(--kink);box-shadow:0 4px 0 rgb(0 0 0/.28);font-weight:500;font-size:14px;line-height:1.2;padding:6px 4px;display:grid;justify-items:center;align-content:center;gap:3px;transition:transform .08s}
 #keys button:active{transform:translateY(3px);box-shadow:0 1px 0 rgb(0 0 0/.28)}
@@ -104,7 +108,8 @@ main{position:relative}
 @media(max-height:640px){#deck{min-height:200px;gap:8px;padding-top:10px}#text{min-height:60px}#say{font-size:17px}}
 </style>
 <section id="deck" aria-label="التعليمات والأزرار">
-  <div id="text" aria-live="polite"><h2 id="say"></h2><p id="why"></p></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><marker id="tip" viewBox="0 0 6 6" refX="2.2" refY="3" markerWidth="2.7" markerHeight="2.7" orient="auto"><path d="M0 0L6 3L0 6z" fill="#07333b"/></marker></svg>
+  <div id="text" aria-live="polite"><div id="pic" hidden></div><h2 id="say"></h2><p id="why"></p></div>
   <div id="chips" hidden></div><div id="pal" hidden role="group" aria-label="الألوان"></div>
   <div id="keys"></div>
 </section>
@@ -121,6 +126,7 @@ dialog::backdrop{background:rgb(0 20 24/.6)}
 #path li i{font-style:normal;width:40px;height:40px;border-radius:10px;background:var(--deck);display:grid;place-items:center;font-weight:600}
 #path li small{display:block;color:var(--soft);font-size:14px}
 #path li.ok i{background:#5ed9cf;color:var(--kink)}#path li.cur button{background:var(--key);color:var(--kink)}#path li.cur small{color:#3b6168}#path li.cur i{background:var(--hot);color:var(--hotink)}
+#lt{display:grid;grid-template-columns:26px minmax(0,1fr);gap:14px;align-items:center;margin-top:20px;padding:12px;border-radius:14px;background:var(--deck2);cursor:pointer}#lt input{width:26px;height:26px;accent-color:var(--hot);margin:0}#lt small{display:block;color:var(--soft);font-size:14px}
 #goals{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#goals span{background:var(--deck2);border-radius:12px;padding:10px;text-align:center;font-size:14px;color:var(--soft)}#goals b{display:block;font-size:20px;color:var(--on)}#goals .ok{background:#5ed9cf;color:var(--kink)}#goals .ok b{color:inherit}
 </style>
 <dialog id="dlg" aria-labelledby="pt"><div id="path"></div></dialog>
@@ -132,7 +138,22 @@ dialog::backdrop{background:rgb(0 20 24/.6)}
 const K = Coach, $ = id => document.getElementById(id), T = THREE, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const HEX = ['#f7f7f2', '#d0142c', '#12a150', '#ffd60a', '#ff7a0f', '#1257d6'];
 const CN = ['أبيض', 'أحمر', 'أخضر', 'أصفر', 'برتقالي', 'أزرق'];
-const FN = ['الطبقة العليا', 'الوجه الأيمن', 'الوجه الأمامي', 'الطبقة السفلى', 'الوجه الأيسر', 'الوجه الخلفي'];
+// Every move in plain words, as seen from the front: [what moves, clockwise way, other way]
+const WAY = [['الصف العلوي', 'إلى اليسار', 'إلى اليمين'], ['العمود الأيمن', 'إلى أعلى', 'إلى أسفل'], ['الوجه الأمامي', 'مع عقارب الساعة', 'عكس عقارب الساعة'], ['الصف السفلي', 'إلى اليمين', 'إلى اليسار'], ['العمود الأيسر', 'إلى أسفل', 'إلى أعلى'], ['الوجه الخلفي', 'وأعلاه يتجه إلى اليسار', 'وأعلاه يتجه إلى اليمين']];
+const moveText = (f, q) => f === 2 || f === 5 ? `لفّ ${WAY[f][0]} ${q === 2 ? 'نصف لفة' : WAY[f][q > 0 ? 1 : 2]}` : `حرّك ${WAY[f][0]} ${WAY[f][q > 0 ? 1 : 2]}${q === 2 ? ' مرتين' : ''}`;
+// The same move as a small picture: the cube's front, the part that moves in white, and an arrow.
+function movePic({ f, q }) {
+  const line = (x1, y1, x2, y2) => `<path class="a" d="M${x1} ${y1}L${x2} ${y2}"/>`, cw = q > 0;
+  const grid = (o = 0, k = 1) => [0, 1, 2].flatMap(i => [0, 1, 2].map(j => `<rect class="t" x="${o + (1 + j * 12) * k}" y="${36 * (1 - k) + (1 + i * 12) * k}" width="${10 * k}" height="${10 * k}" rx="2.4"/>`)).join('');
+  const strip = (x, y, w, h) => `<rect class="k" x="${x - .6}" y="${y - .6}" width="${w + 1.2}" height="${h + 1.2}"/><rect class="s" x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`;
+  const twice = (x, y, sm) => `<rect x="${x - (sm ? 7 : 10)}" y="${y - (sm ? 5.5 : 7.5)}" width="${sm ? 14 : 20}" height="${sm ? 11 : 15}" rx="5" fill="#ffd60a"/><text x="${x}" y="${y + (sm ? 3.4 : 4.4)}" text-anchor="middle" font-size="${sm ? 9.5 : 13}" font-weight="600" fill="#2b2300" direction="ltr">×2</text>`;
+  let g;
+  if (f === 1 || f === 4) { const x = f === 1 ? 24.5 : .5, up = f === 1 ? cw : !cw; g = grid() + strip(x, .5, 11, 35) + (up ? line(x + 5.5, 30, x + 5.5, 9) : line(x + 5.5, 6, x + 5.5, 27)); }
+  else if (f === 0 || f === 3) { const y = f === 0 ? .5 : 24.5, left = f === 0 ? cw : !cw; g = grid() + strip(.5, y, 35, 11) + (left ? line(30, y + 5.5, 9, y + 5.5) : line(6, y + 5.5, 27, y + 5.5)); }
+  else if (f === 2) g = `<rect class="s" x=".5" y=".5" width="35" height="35" rx="5"/><path class="a" d="M27.8 21A10.300 10.300 0 1 1 25.200 10.600"${cw ? '' : ' transform="translate(36) scale(-1 1)"'}/>`;
+  else g = `<rect class="s" x="9" y=".5" width="26.500" height="26.500" rx="4"/>` + (cw ? line(31, 5.2, 15, 5.2) : line(13, 5.2, 28, 5.2)) + `<rect class="k" x="-.5" y="10.200" width="26" height="26.300" rx="4"/>` + grid(0, .7);
+  return `<svg class="mv" viewBox="0 0 36 36" aria-hidden="true">${g}${q === 2 ? twice(...[[18, 25], [12, 18], [18, 18, 1], [18, 11], [24, 18], [13, 23]][f]) : ''}</svg>`;
+}
 const V = (x, y, z) => new T.Vector3(x, y, z), AXV = [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)], Q = () => new T.Quaternion(), rad = d => d * Math.PI / 180;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // Move names stay left-to-right inside Arabic text.
@@ -140,7 +161,7 @@ const iso = s => s.replace(/(?<![A-Za-z0-9])[RULFDB][2']?(?: [RULFDB][2']?)*(?![
 
 /* ---------- saved progress ---------- */
 const KEY = 'cube-coach-1';
-const store = { done: {}, cur: 'basics', i: 0, best: {}, mute: false, tab: 'learn', free: null };
+const store = { done: {}, cur: 'basics', i: 0, best: {}, mute: false, letters: false, tab: 'learn', free: null };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
 
 /* ---------- 3D cube ---------- */
@@ -200,6 +221,7 @@ const read = () => { const f = []; cubies.forEach(c => c.st.forEach(s => f[place
 
 const layer = (a, l) => cubies.filter(c => cell(c.pos.getComponent(a)) === l);
 const tmpQ = Q();
+const settle = () => { for (const c of cubies) { c.g.position.copy(c.pos); c.g.quaternion.copy(c.quat); } dirty = true; };
 function pose(list, a, ang) { tmpQ.setFromAxisAngle(AXV[a], ang); for (const c of list) { c.g.position.copy(c.pos).applyQuaternion(tmpQ); c.g.quaternion.copy(tmpQ).multiply(c.quat); } dirty = true; }
 function bake(list, a, q) {
   tmpQ.setFromAxisAngle(AXV[a], q * Math.PI / 2);
@@ -212,10 +234,10 @@ function bake(list, a, q) {
 const norm = q => { q = ((q % 4) + 4) % 4; return q === 3 ? -1 : q; };
 let anim = null, drag = null;
 // Turns a layer from an angle to q quarters, then calls done.
-function spin(a, l, q, ms, done, from = 0) { finish(); anim = { list: layer(a, l), a, q, from, to: q * Math.PI / 2, t: 0, ms, done }; }
+function spin(a, l, q, ms, done, from = 0) { finish(); settle(); anim = { list: layer(a, l), a, q, from, to: q * Math.PI / 2, t: 0, ms, done }; }
 function finish() { if (!anim) return; const x = anim; anim = null; bake(x.list, x.a, x.q); if (x.q) click(); x.done?.(); }
 const spinP = (a, l, q, ms) => new Promise(r => spin(a, l, q, ms, r));
-const toAxis = (f, q) => { const [a, s] = K.AX[f]; return [a, s > 0 ? n - 1 : 0, q === 2 ? 2 : -s * q]; };
+const toAxis = (f, q) => { const [a, s] = K.AX[f]; return [a, s > 0 ? n - 1 : 0, -s * q]; };
 const toFace = (a, l, q) => { if (l > 0 && l < n - 1) return null; const f = K.AX.findIndex(([x, s]) => x === a && (s > 0) === (l > 0)); return { f, q: q === 2 ? 2 : -K.AX[f][1] * q }; };
 
 /* view */
@@ -230,11 +252,12 @@ const lookFace = f => { viewTo = VIEW.front.clone().multiply(FACEQ[f]); };
 const arrow = new T.Group(), ink = new T.MeshBasicMaterial({ color: '#ff4f93' }), edge = new T.MeshBasicMaterial({ color: '#2b0214', side: T.BackSide });
 const ARC = [1.25, 2.3].map(arc => { const g = new T.Group(); for (const [t, m, w] of [[.075, ink, 0], [.105, edge, .035]]) { const ring = new T.Mesh(new T.TorusGeometry(2.24, t, 10, 40, arc), m), tip = new T.Mesh(new T.ConeGeometry(.24 + w * 1.6, .5 + w * 3, 20), m); tip.position.set(2.24 * Math.cos(arc), 2.24 * Math.sin(arc), 0); tip.rotation.z = arc; g.add(ring, tip); } arrow.add(g); g.arc = arc; return g; });
 arrow.visible = false; root.add(arrow); let aim = null;
-function point(a, l, q) { aim = a === undefined ? null : { a, l, q }; arrow.visible = !!aim; if (aim) ARC.forEach((g, i) => g.visible = i === (q === 2 ? 1 : 0)); dirty = true; }
+function point(a, l, q) { aim = a === undefined ? null : { a, l, q }; arrow.visible = !!aim; if (aim) ARC.forEach((g, i) => g.visible = i === (Math.abs(q) === 2 ? 1 : 0)); if (!anim && !drag) settle(); }
+const sway = t => { const k = t % 1900 / 1900; return k < .5 ? Math.sin(k * 2 * Math.PI) ** 2 : 0; }; // the move, hinted and taken back
 function aimArrow(t) {
-  const { a, l, q } = aim, g = ARC[q === 2 ? 1 : 0], z = AXV[a].clone().multiplyScalar(q < 0 ? -1 : 1);
+  const { a, l, q } = aim, g = ARC[Math.abs(q) === 2 ? 1 : 0], z = AXV[a].clone().multiplyScalar(q < 0 ? -1 : 1);
   const c = V(0, 0, 1).applyQuaternion(root.quaternion.clone().invert()); c.addScaledVector(z, -c.dot(z)).normalize();
-  c.applyAxisAngle(z, -g.arc / 2 - .2 + (still ? 0 : .16 * Math.sin(t / 260)));
+  c.applyAxisAngle(z, -g.arc / 2 - .2 + (still ? 0 : .3 * sway(t)));
   arrow.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(c, z.clone().cross(c), z)); arrow.position.copy(AXV[a]).multiplyScalar((l - (n - 1) / 2) * unit);
 }
 
@@ -253,7 +276,7 @@ function frame(t) {
   const dt = Math.min(t - last, 100); last = t;
   if (anim) { anim.t += dt; const k = Math.min(1, anim.t / anim.ms); if (k >= 1) finish(); else pose(anim.list, anim.a, anim.from + (anim.to - anim.from) * ease(k)); }
   if (viewTo) { root.quaternion.slerp(viewTo, 1 - Math.exp(-dt / 90)); if (root.quaternion.angleTo(viewTo) < .004) { root.quaternion.copy(viewTo); viewTo = null; } dirty = true; }
-  if (aim) { aimArrow(t); dirty = true; }
+  if (aim) { aimArrow(t); if (!anim && !drag && !still) pose(layer(aim.a, aim.l), aim.a, Math.sign(aim.q) * .34 * sway(t)); dirty = true; }
   if (bits.length) { bits = bits.filter(m => { m.v.y -= 11 * dt / 1000; m.position.addScaledVector(m.v, dt / 1000); m.rotation.x += m.r.x * dt / 1000; m.rotation.y += m.r.y * dt / 1000; if (m.position.y > -7) return true; world.remove(m); }); dirty = true; }
   if (mode === 'free' && free.phase === 'run') { free.t += dt; clock(); }
   if (dirty) { dirty = false; gl.render(world, cam); }
@@ -285,7 +308,7 @@ cv.addEventListener('pointermove', e => {
     const { p, a, s } = ptr.h, o = px(p); let best = null;
     for (let i = 0; i < 3; i++) if (i !== a) { const v = px(p.clone().addScaledVector(AXV[i], .3)), d = [(v[0] - o[0]) / .3, (v[1] - o[1]) / .3], len = Math.hypot(...d), fit = Math.abs(dx * d[0] + dy * d[1]) / (len || 1); if (!best || fit > best.fit) best = { i, d, len, fit }; }
     const ax = AXV[a].clone().multiplyScalar(s).cross(AXV[best.i]), ra = [0, 1, 2].find(i => Math.abs(ax.getComponent(i)) > .5), l = at(p.getComponent(ra));
-    drag = { a: ra, l, list: layer(ra, l), sg: Math.sign(ax.getComponent(ra)), d: best.d, len: best.len, ang: 0, v: 0, tt: e.timeStamp }; ptr.kind = 'turn';
+    settle(); drag = { a: ra, l, list: layer(ra, l), sg: Math.sign(ax.getComponent(ra)), d: best.d, len: best.len, ang: 0, v: 0, tt: e.timeStamp }; ptr.kind = 'turn';
   }
   if (ptr.kind === 'turn' && drag) {
     const g = drag.sg * (dx * drag.d[0] + dy * drag.d[1]) / drag.len ** 2 / 1.2, dt = Math.max(1, e.timeStamp - drag.tt);
@@ -317,9 +340,10 @@ const I = {
 const svg = k => k ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>` : '';
 let keyFns = [], keySig = '';
 // keys: [label, icon, action, 'main'?]
-function deck({ say = '', why = '', chips, keys, pal }) {
+function deck({ say = '', why = '', chips, keys, pal, pic }) {
+  $('pic').hidden = !pic; $('text').className = pic ? 'p' : ''; if (pic) $('pic').innerHTML = movePic(pic);
   $('say').textContent = iso(say); $('why').textContent = iso(why);
-  $('chips').hidden = !chips; if (chips) $('chips').innerHTML = chips.alg.map((m, i) => `<span class="chip ${i < chips.i ? 'd' : i === chips.i ? 'c' : ''}">${K.name(m)}</span>`).join('');
+  $('chips').hidden = !chips; $('chips').style.direction = store.letters ? 'ltr' : 'rtl'; if (chips) $('chips').innerHTML = chips.alg.map((m, i) => `<span class="chip ${i < chips.i ? 'd' : i === chips.i ? 'c' : ''}" role="img" aria-label="${moveText(m.f, m.q)}">${movePic(m)}${store.letters ? K.name(m) : ''}</span>`).join('');
   $('pal').hidden = !pal;
   keyFns = keys.map(k => k[2]); const sig = keys.map(k => [k[0], k[1], k[3]].join()).join('|');
   if (sig !== keySig) { keySig = sig; $('keys').className = keys.length > 4 ? 'many' : ''; $('keys').innerHTML = keys.map(([t, i, , m], j) => `<button data-k="${j}" class="${m || ''}">${m ? '' : svg(i)}${t}</button>`).join(''); }
@@ -328,7 +352,7 @@ $('keys').addEventListener('click', e => { const b = e.target.closest('button');
 let toastT; function toast(s = '', bad) { clearTimeout(toastT); $('toast').className = bad ? 'bad' : ''; $('toast').firstElementChild.textContent = iso(s); if (s) toastT = setTimeout(() => toast(), bad ? 2600 : 4200); }
 const fmt = ms => { const c = Math.floor(ms / 10), s = Math.floor(c / 100), p = x => String(x).padStart(2, '0'); return `${Math.floor(s / 60)}:${p(s % 60)}.${p(c % 100)}`; };
 let clockS = ''; function clock() { const s = fmt(free.t); if (s === clockS) return; clockS = s; $('clock').innerHTML = [...s].map(c => `<i${/\d/.test(c) ? '' : ' class="p"'}>${c}</i>`).join(''); }
-const LEVEL = ['بالأسهم', 'بالرموز فقط', 'وحدك'];
+const LEVEL = ['خطوة بخطوة', 'بالصور فقط', 'وحدك'];
 function head() {
   const lesson = mode !== 'free'; $('now').hidden = !lesson; $('stats').hidden = lesson;
   $('tabLearn').setAttribute('aria-pressed', store.tab === 'learn'); $('tabFree').setAttribute('aria-pressed', store.tab === 'free');
@@ -350,9 +374,9 @@ function scenesFor(L) {
     { k: 'idea', mask: one, say: 'المركز: لا يغيّر مكانه', why: 'في وسط كل وجه مركز واحد، ولونه هو لون الوجه كله. الأصفر يقابل الأبيض دائمًا.' },
     { k: 'idea', mask: two, say: 'الحافة: قطعة بلونين', why: 'عددها 12. مكان الحافة الصحيح بين المركزين اللذين يحملان لونيها.' },
     { k: 'idea', mask: three, say: 'الزاوية: قطعة بثلاثة ألوان', why: 'عددها 8. نحن نحرّك القطع لا المربعات، ولهذا نحل بالطبقات لا بالوجوه.' },
-    { k: 'do', lvl: 0, chunks: [['R', 'الحرف R هو الوجه الأيمن مع عقارب الساعة، كأنك تنظر إليه مباشرة.'], ["R'", 'العلامة بعد الحرف تعني عكس عقارب الساعة.'], ['U', 'الحرف U هو الطبقة العليا.'], ["U'", 'والآن بالعكس.'], ['F', 'الحرف F هو الوجه الأمامي.'], ["F'", 'والآن بالعكس.'], ['L', 'الحرف L هو الوجه الأيسر. مع عقارب الساعة يعني أن أمامه ينزل إلى أسفل.'], ["L'", 'والآن بالعكس.'], ['D2', 'الحرف D هو الطبقة السفلى، والرقم 2 يعني نصف لفة. اسحب مرتين إن شئت.'], ['D2', 'نصف لفة أخرى تعيدها إلى مكانها.'], [K.A.trigger, 'أهم أربع حركات في المكعب. لو كررتها ست مرات عاد المكعب كما كان.']].map(([a, why]) => ({ alg: K.parse(a), why })) }
+    { k: 'do', lvl: 0, chunks: [['R', 'الطبقة تتحرك وحدها لتريك الاتجاه. اسحبها بإصبعك في الاتجاه نفسه.'], ["R'", 'الطبقة نفسها بالعكس، فيعود المكعب كما كان.'], ['U', 'الآن الصف العلوي. ضع إصبعك عليه واسحب إلى اليسار.'], ["U'", 'والآن بالعكس.'], ['F', 'الوجه المقابل لك يدور كله مثل عقارب الساعة.'], ["F'", 'والآن بالعكس.'], ['L', 'العمود الأيسر، والصورة الوردية تريك الجهة والاتجاه دائمًا.'], ["L'", 'والآن بالعكس.'], ['D2', 'العلامة ×2 على الصورة يعني: كرر الحركة مرتين.'], ['D2', 'ومرتان أخريان تعيدانه إلى مكانه.'], [K.A.trigger, 'أهم أربع حركات في المكعب. احفظها هكذا: فوق، يسار، تحت، يمين.']].map(([a, why]) => ({ alg: K.parse(a), why })) }
   ];
-  const idea = { k: 'idea', say: L.idea?.[0], why: L.idea?.[1], go: 'ابدأ التمرين' };
+  const idea = { k: 'idea', say: L.idea?.[0], why: L.idea?.[1], key: L.key, go: 'ابدأ التمرين' };
   if (L.s !== undefined) return [{ ...idea, fac: K.goal(L.s), mask: K.MASK[L.s], view: L.s === 1 || L.s === 2 ? 'under' : 'home', goal: 1 }, ...[0, 1, 2].map(lvl => ({ k: 'stage', s: L.s, lvl, left: L.left[lvl] }))];
   if (L.cs) return [{ ...idea, mask: K.MASK[L.mask] }, ...K.CASES[L.cs].flatMap(c => [0, 2].map(lvl => ({ k: 'drill', c, lvl, mask: L.mask })))];
   if (L.id === 'review') return Object.values(K.CASES).flat().sort(() => Math.random() - .5).slice(0, 6).map(c => ({ k: 'drill', c, lvl: 2 }));
@@ -390,8 +414,7 @@ function setPlan(p, note = '') {
   if (note) toast(note); aimNext();
 }
 const want = () => { const p = sc?.plan; return p ? { m: p.chunks[p.c].alg[p.i], f: K.real(p.chunks[p.c].alg[p.i].f, p.fr), q: p.rem } : null; };
-function aimNext() { const w = want(); if (w && sc.arrow) point(...toAxis(w.f, w.q)); else point(); }
-const moveText = (m, f, q) => `أدر ${FN[m.f]} (${CN[read()[f * n * n + (n * n >> 1)]]}) ${q === 2 ? 'نصف لفة' : q > 0 ? 'مع عقارب الساعة' : 'عكس عقارب الساعة'}`;
+function aimNext() { const w = want(); if (w && root.quaternion.angleTo(VIEW.home.clone().multiply(tilt(0, -90 * hold))) > .8) look('home', hold); if (w && sc.arrow) point(...toAxis(w.f, w.q)); else point(); }
 
 const canTurn = () => !busy && (mode === 'free' || mode === 'lesson' && sc && sc.k !== 'idea' && !sc.over);
 // May this turn stand? In guided practice a wrong turn springs back.
@@ -401,7 +424,7 @@ function allow(a, l, q) {
   if (!m) { toast('الطبقة الوسطى لا ندوّرها هنا. أدر الأوجه الخارجية فقط.', 1); return false; }
   const w = want(); if (!w || m.f === w.f && (m.q === w.q || w.q === 2)) return true;
   sc.arrow = true; aimNext(); if (sc.lvl === 1) draw();
-  toast(m.f !== w.f ? `ليست هذه. المطلوب ${FN[w.m.f]}، واتبع السهم.` : m.q === 2 ? 'الطبقة صحيحة، لكن ربع لفة فقط.' : 'الطبقة صحيحة، والاتجاه بالعكس.', 1); return false;
+  toast(m.f !== w.f ? `ليست هذه الطبقة. ${moveText(w.m.f, w.q)}.` : m.q === 2 ? 'الطبقة صحيحة، لكن مرة واحدة فقط.' : `الاتجاه بالعكس. ${moveText(w.m.f, w.q)}.`, 1); return false;
 }
 function turned(a, l, q) {
   if (mode === 'free') return freeTurned(a, l, q);
@@ -426,7 +449,7 @@ function planEnd() {
   const p = K.next(f, hold), fresh = sc.k === 'full' && p.s !== sc.at; sc.at = p.s;
   setPlan(p, fresh ? `المرحلة التالية: ${stageLesson(p.s).t}. ` : ''); draw();
 }
-async function showMe() { if (busy || anim) return; const w = want(); if (!w) return; busy = true; const [a, l, q] = toAxis(w.f, w.q); await spinP(a, l, q, 300); busy = false; turned(a, l, q); }
+async function showMe() { if (busy || anim) return; const w = want(); if (!w) return; busy = true; const [a, l, q] = toAxis(w.f, w.q); await spinP(a, l, q, 300); busy = false; turned(a, l, norm(q)); }
 async function autoplay() { if (sc.auto) { sc.auto = false; return draw(); } const me = sc; me.auto = true; draw(); while (me === sc && sc.auto && sc.plan && !sc.over) { await showMe(); await wait(180); } if (me === sc) { sc.auto = false; if (!sc.over) draw(); } }
 async function undoMove() { if (busy || !sc.hist.length) return; busy = true; const [a, l, q] = sc.hist.pop(); await spinP(a, l, norm(-q), 130); sc.clean = Math.min(sc.clean, sc.hist.length); busy = false; draw(); }
 async function hint() {
@@ -448,15 +471,15 @@ function draw() {
     const k = K.LESSONS.findIndex(l => l.id === les.id), nx = K.LESSONS[k + 1];
     return deck({ say: `أتممت درس «${les.t}»`, why: nx ? `التالي: ${nx.t}. ${nx.d}.` : 'أكملت المسار كله. انتقل إلى اللعب الحر وابدأ بتحطيم أهداف السرعة.', keys: [['المسار', 'list', openPath], ['إعادة', 'again', () => openLesson(les.id)], [nx ? 'الدرس التالي' : 'ابدأ السباق', '', () => nx ? openLesson(nx.id) : goFree(), 'main']] });
   }
-  if (sc.over) return deck({ say: sc.helped && sc.k === 'drill' ? 'جيد. سنعيد هذه الحالة في النهاية لتثبت' : 'أحسنت!', why: nextUp.k === 'stage' ? ['', 'التمرين التالي بالرموز فقط، دون أسهم.', 'التمرين الأخير: تحل هذه المرحلة وحدك.'][nextUp.lvl] : nextUp.k === 'drill' ? (nextUp.lvl === 2 ? `الآن من الذاكرة: ${nextUp.c[0]}.` : `الحالة التالية: ${nextUp.c[0]}.`) : '', keys: [['إعادة', 'again', () => enter(les.i)], ['التالي', '', () => enter(les.i + 1), 'main']] });
-  if (sc.k === 'idea') return deck({ say: sc.say, why: sc.why, keys: [...(les.i ? [['السابق', 'prev', () => enter(les.i - 1)]] : [['المسار', 'list', openPath]]), [sc.go || 'التالي', '', () => enter(les.i + 1), 'main']] });
+  if (sc.over) return deck({ say: sc.helped && sc.k === 'drill' ? 'جيد. سنعيد هذه الحالة في النهاية لتثبت' : 'أحسنت!', why: nextUp.k === 'stage' ? ['', 'التمرين التالي بالصور الصغيرة فقط، دون سهم على المكعب.', 'التمرين الأخير: تحل هذه المرحلة وحدك.'][nextUp.lvl] : nextUp.k === 'drill' ? (nextUp.lvl === 2 ? `الآن من الذاكرة: ${nextUp.c[0]}.` : `الحالة التالية: ${nextUp.c[0]}.`) : '', keys: [['إعادة', 'again', () => enter(les.i)], ['التالي', '', () => enter(les.i + 1), 'main']] });
+  if (sc.k === 'idea') return deck({ say: sc.say, why: sc.why, chips: sc.key && { alg: K.parse(sc.key), i: -1 }, keys: [...(les.i ? [['السابق', 'prev', () => enter(les.i - 1)]] : [['المسار', 'list', openPath]]), [sc.go || 'التالي', '', () => enter(les.i + 1), 'main']] });
   const w = want();
   if (w) {
-    const c = sc.plan.chunks[sc.plan.c], text = moveText(w.m, w.f, w.q), chips = { alg: c.alg, i: sc.plan.i }, quick = les.adhoc && sc.k === 'do';
-    return deck({ say: sc.lvl === 1 && !sc.arrow ? c.why : text, why: sc.lvl === 1 && !sc.arrow ? '' : c.why, chips, keys: [les.adhoc ? ['إنهاء', 'x', leaveAdhoc] : ['من جديد', 'again', () => enter(les.i)], ...(quick || sc.k === 'full' ? [[sc.auto ? 'إيقاف' : 'تشغيل', sc.auto ? 'stop' : 'play', autoplay]] : []), ['نفّذها لي', '', showMe, 'main']] });
+    const c = sc.plan.chunks[sc.plan.c], text = moveText(w.m.f, w.q), chips = c.alg.length > 1 && { alg: c.alg, i: sc.plan.i }, quick = les.adhoc && sc.k === 'do';
+    return deck({ say: sc.lvl === 1 && !sc.arrow ? c.why : text, why: sc.lvl === 1 && !sc.arrow ? '' : c.why, pic: { f: w.m.f, q: w.q }, chips, keys: [les.adhoc ? ['إنهاء', 'x', leaveAdhoc] : ['من جديد', 'again', () => enter(les.i)], ...(quick || sc.k === 'full' ? [[sc.auto ? 'إيقاف' : 'تشغيل', sc.auto ? 'stop' : 'play', autoplay]] : []), ['نفّذها لي', '', showMe, 'main']] });
   }
   const L = sc.k === 'stage' ? stageLesson(sc.s) : sc.k === 'full' && sc.top < 8 ? stageLesson(sc.top) : null;
-  deck({ say: sc.k === 'drill' ? `من الذاكرة: ${sc.c[0]}` : `وحدك الآن: ${L.t}`, why: sc.k === 'drill' ? `${sc.c[2]} نفّذ الخوارزمية كاملة.` : L.key ? `تذكّر: ${L.key}` : L.idea[1], keys: [['من جديد', 'again', () => enter(les.i)], ['تراجع', 'back', undoMove], ['تلميح', 'hint', hint, 'main']] });
+  deck({ say: sc.k === 'drill' ? `من الذاكرة: ${sc.c[0]}` : `وحدك الآن: ${L.t}`, why: sc.k === 'drill' ? `${sc.c[2]} نفّذ الخوارزمية كاملة.` : L.key ? `تذكّر هذه الحركات بالترتيب، من ${store.letters ? 'اليسار' : 'اليمين'}:` : L.idea[1], chips: L?.key && { alg: K.parse(L.key), i: -1 }, keys: [['من جديد', 'again', () => enter(les.i)], ['تراجع', 'back', undoMove], ['تلميح', 'hint', hint, 'main']] });
 }
 function leaveAdhoc() { if (sc) sc.auto = false; finish(); if (les.adhoc === 'free') { free.fac = read(); free.phase = 'idle'; free.hist = []; free.scr = 0; } goFree(); }
 function adhoc(t, scene, from) { les = { id: '', t, scenes: [scene], i: 0, adhoc: from }; mode = 'lesson'; store.tab = 'free'; enter(0); }
@@ -501,7 +524,7 @@ async function solve(size, fac) {
 async function freeHint() {
   if (busy) return; finish(); const f = read(); if (K.isSolved(f, n)) return toast('المكعب محلول. اضغط «خلط جديد».');
   free.assist = true; if (!hp?.length) { busy = true; toast('أبحث عن أقصر طريق…'); const r = await solve(n, f); busy = false; if (mode !== 'free') return; hp = r.moves; }
-  const m = hp[0]; look('home', 0); point(...toAxis(m.f, m.q)); toast(n === 3 ? moveText(m, m.f, m.q) : `أدر ${FN[m.f]} ${m.q === 2 ? 'نصف لفة' : m.q > 0 ? 'مع عقارب الساعة' : 'عكس عقارب الساعة'}`); keepFree();
+  const m = hp[0]; look('home', 0); point(...toAxis(m.f, m.q)); toast(moveText(m.f, m.q)); keepFree();
 }
 function teachHere() { if (busy) return; finish(); const f = K.upright(read()); if (K.isSolved(f, 3)) return toast('المكعب محلول. اضغط «خلط جديد» أولًا.'); free.assist = true; keepFree(); adhoc('حل مع المدرّب', { k: 'full', lvl: 0, fac: f }, 'free'); }
 async function quick() {
@@ -544,9 +567,11 @@ function openPath() {
   const num = K.LESSONS.length, done = K.LESSONS.filter(l => store.done[l.id]).length, cur = store.cur;
   $('path').innerHTML = `<div class="top"><h2 class="big" id="pt">المسار</h2><button id="shut">إغلاق</button></div><p>أنجزت ${done} من ${num} درسًا</p>` +
     LV.map(([t, d], v) => `<h3>${t} <small>${d}</small></h3><ol>${K.LESSONS.map((l, i) => l.lv === v ? `<li class="${l.id === cur ? 'cur' : store.done[l.id] ? 'ok' : ''}"><button data-id="${l.id}"><i>${store.done[l.id] ? '✓' : i + 1}</i><span><b>${l.t}</b><small>${iso(l.d)}</small></span></button></li>` : '').join('')}</ol>`).join('') +
+    `<label id="lt"><input type="checkbox" id="letters"${store.letters ? ' checked' : ''}><span><b>إظهار حروف المحترفين</b><small>تظهر تحت كل صورة، وتفيدك لاحقًا في فهم الشروح العالمية</small></span></label>` +
     `<h3>أهداف السرعة <small>${store.best[3] ? `أفضل زمن لك ${fmt(store.best[3])}` : 'سجّل أول زمن في «العب»'}</small></h3><div id="goals">${GOALS.map(g => `<span class="${store.best[3] && store.best[3] <= g * 1000 ? 'ok' : ''}"><b>${Math.floor(g / 60)}:${String(g % 60).padStart(2, '0')}</b>${g > 100 ? 'جيد' : g > 40 ? 'سريع' : 'محترف'}</span>`).join('')}</div>`;
   $('dlg').showModal(); $('path').querySelector('.cur')?.scrollIntoView({ block: 'center' });
 }
+$('path').addEventListener('change', e => { if (e.target.id === 'letters') { store.letters = e.target.checked; save(); draw(); } });
 $('path').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('dlg').close(); if (b.dataset.id) { finish(); if (mode === 'free') keepFree(); openLesson(b.dataset.id, b.dataset.id === store.cur ? store.i : 0); } });
 $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
 
@@ -580,7 +605,11 @@ if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window
 <script>
 {
 // Offline copy, install button, and a request to keep saved progress.
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) {
+  const had = navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+  // A new version that arrives while the game is just opening is shown at once.
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && performance.now() < 12000) location.reload(); });
+}
 navigator.storage?.persist?.();
 const b = document.getElementById('install'); let ask = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; b.hidden = false; });
