@@ -335,7 +335,7 @@ const I = {
   back: '<path d="M15 6l4 4-4 4M19 10H9a5 5 0 000 10h2"/>', hint: '<path d="M9 18h6M10 21h4M8 14a6 6 0 118 0c-.7.7-1 1.300-1 2H9c0-.7-.3-1.300-1-2z"/>',
   show: '<path d="M4 12a8 8 0 0114-5l2 2M20 4v5h-5M20 12a8 8 0 01-14 5"/>', again: '<path d="M20 12a8 8 0 11-3-6.200M20 3v5h-5"/>',
   teach: '<path d="M3 8l9-4 9 4-9 4zM7 10v5c2 2 8 2 10 0v-5"/>', bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>', brush: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.500 13v7M13 16.500h7"/>',
-  list: '<path d="M4 6h16M4 12h16M4 18h16"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', next: '<path d="M14 6l-6 6 6 6"/>', prev: '<path d="M10 6l6 6-6 6"/>', play: '<path d="M16 5L6 12l10 7z"/>', stop: '<path d="M8 5v14M16 5v14"/>'
+  trash: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5"/>', list: '<path d="M4 6h16M4 12h16M4 18h16"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', next: '<path d="M14 6l-6 6 6 6"/>', prev: '<path d="M10 6l6 6-6 6"/>', play: '<path d="M16 5L6 12l10 7z"/>', stop: '<path d="M8 5v14M16 5v14"/>'
 };
 const svg = k => k ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>` : '';
 let keyFns = [], keySig = '';
@@ -536,21 +536,28 @@ const quickPlan = (size, fac, alg, from) => adhoc('الحل السريع', { k: 
 
 /* ---------- a real cube, colour by colour ---------- */
 const ROUND = [2, 1, 5, 4, 0, 3], RN = ['الوجه الأمامي', 'أدر المكعب: الوجه الأيمن', 'الوجه الخلفي', 'الوجه الأيسر', 'الوجه العلوي، والأخضر أسفله', 'الوجه السفلي، والأخضر أعلاه'];
-let pen = 0, side = 0, real = null;
-function startPaint() { if (busy) return; finish(); if (mode === 'free') keepFree(); mode = 'paint'; mask = null; point(); toast(); side = 0; pen = 0; build(real || K.solvedFac(3).map((c, i) => i % 9 === 4 ? c : -1), 3); hold = 0; viewKey = 'home'; lookFace(2); drawPaint(); }
+let pen = 0, side = 0, real = null, wiped = null;
+const bare = () => K.solvedFac(3).map((c, i) => i % 9 === 4 ? c : -1); // only the centres are known
+function startPaint() { if (busy) return; finish(); if (mode === 'free') keepFree(); mode = 'paint'; mask = null; point(); toast(); side = 0; pen = 0; wiped = null; build(real || bare(), 3); hold = 0; viewKey = 'home'; lookFace(2); drawPaint(); }
 function drawPaint() {
   head(); const f = read(), left = CN.map((_, c) => 9 - f.filter(x => x === c).length), all = f.every(c => c >= 0);
   $('pal').innerHTML = HEX.map((h, c) => `<button data-c="${c}" style="background:${h}${c === 1 || c === 5 ? ';color:#fff' : ''}" aria-pressed="${c === pen}" aria-label="${CN[c]}، بقي ${left[c]}">${left[c]}</button>`).join('');
   deck({ say: `${RN[side]}: مركزه ${CN[K.HOME[ROUND[side]]]}`, why: side ? 'اختر اللون ثم المس المربعات كما تراها في مكعبك.' : 'امسك مكعبك والأصفر فوق والأخضر أمامك. اختر لونًا ثم المس المربعات.', pal: 1,
-    keys: [['إلغاء', 'x', () => { real = read(); goFree(); }], ['السابق', 'prev', () => step(5)], ['التالي', 'next', () => step(1)], ['تحقّق', '', check, 'main']] });
+    keys: [['إلغاء', 'x', () => { real = read(); goFree(); }], wiped ? ['استرجاع', 'back', unwipe] : ['مسح الكل', 'trash', wipe], ['السابق', 'prev', () => step(5)], ['التالي', 'next', () => step(1)], ['تحقّق', '', check, 'main']] });
   if (all && left.every(x => !x)) toast('اكتملت الألوان. اضغط «تحقّق».');
 }
+// Clears every colour at once. Until the next tap, the same button brings them back.
+function wipe() {
+  if (busy) return; const f = read(); if (f.every((c, i) => c < 0 || i % 9 === 4)) return toast('لا توجد ألوان لمسحها.');
+  wiped = f; build(bare(), 3); side = 0; lookFace(ROUND[0]); click(); drawPaint(); toast('مُسحت كل الألوان. ابدأ من الوجه الأمامي.');
+}
+function unwipe() { if (busy || !wiped) return; build(wiped, 3); wiped = null; click(); drawPaint(); }
 const step = d => { side = (side + d) % 6; lookFace(ROUND[side]); drawPaint(); };
 $('pal').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pen = +b.dataset.c; drawPaint(); $('pal').children[pen].focus({ preventScroll: true }); } });
 function paintAt(h) {
   const p = [h.p.x, h.p.y, h.p.z].map(at); p[h.a] = h.s > 0 ? 2 : 0; const idx = K.at(h.f, ...p, 3); if (idx % 9 === 4) return toast('المركز ثابت، ولونه يحدد الوجه.');
   for (const c of cubies) for (const s of c.st) if (place(s) === idx) { s.c = s.c === pen ? -1 : pen; c.set = c.st.map(x => x.c); dress(s); }
-  dirty = true; click(); drawPaint();
+  wiped = null; dirty = true; click(); toast(); drawPaint();
 }
 const BAD = { count: 'يجب أن يتكرر كل لون 9 مرات. راجع الأرقام فوق الألوان.', edge: 'توجد حافة بلونين لا يجتمعان أو مكررة. راجع القطع ذات اللونين.', corner: 'توجد زاوية بألوان لا تجتمع أو مكررة. راجع القطع ذات الألوان الثلاثة.', flip: 'حافة واحدة تبدو مقلوبة. راجع الألوان، فإن كانت صحيحة فقد فُكّ المكعب وركّب خطأ.', twist: 'زاوية واحدة تبدو ملفوفة في مكانها. راجع الألوان، أو لفّ الزاوية بيدك في المكعب.', parity: 'قطعتان تبدوان متبادلتين. راجع الألوان، فإن كانت صحيحة فقد ركّب المكعب خطأ.' };
 async function check() {
