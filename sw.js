@@ -1,6 +1,6 @@
 // Keeps the whole game on the phone so it opens without internet.
 // After changing any file, raise the number so phones fetch the new copy.
-const CACHE = 'cube-trainer-2';
+const CACHE = 'cube-trainer-3';
 const FILES = ['./', 'index.html', 'coach.js', 'solver.js', 'three.min.js', 'fonts.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 // Other apps on the same github.io address have their own caches: remove only this game's old ones.
