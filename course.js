@@ -264,7 +264,71 @@
   ];
   const pieceIdx = f => [...E.filter(s => !fits(f, s) && !pairOf(f, s).includes(3)), ...C.filter(s => !fits(f, s) && !cornerSet(f, s).includes(3))].map(s => s[0]);
 
+  /* ---------- the 2x2 ---------- */
+  const { Two } = K, tee = parse(CASES.pllC[0][1]);
+  const turnAll = f => look(f, rnd(4)); // the same cube held from another side, so that no colour is always in front
+  const roof = () => { let f = solvedFac(3); for (let i = 2 + rnd(4); i--;) f = spinTop(run(f, pick([P.cycle, P.sune, tee, [...rep(P.twist, 2), ...U(1), ...rep(P.twist, 4), ...U(3)]]), rnd(4))); return turnAll(f); };
+  const nextDoor = (ok = () => true) => until(() => { // the front-left corner is right, its neighbour is still in the top
+    let f = roof(); for (let i = 1 + rnd(3); i--;) f = spinTop(run(f, rep(P.trigger, pick([1, 3, 5])), rnd(4))); f = turnAll(f);
+    if (!fits(f, C[5]) || fits(f, C[4])) return null; const set = [0, f[22], f[13]], at = uc.findIndex(s => sameSet(cornerSet(f, s), set)); if (at < 0) return null;
+    const k = [0, 1, 2, 3].find(k => sameSet(cornerSet(run(f, U(k)), C[0]), set)), h = run(f, U(k)); let n = 1; while (!fits(run(h, rep(P.trigger, n)), C[4])) n++;
+    return { fac: f, set, at, k, n };
+  }, x => x && ok(x));
+  const topRight = () => turnAll(Math.random() < .6 ? twisted(solvedFac(3)) : solvedFac(3)); // every top corner in place
+  const oneRight = f => Two.inPlace(f).length === 1, toOne = f => [1, 3, 2].find(k => { const p = Two.inPlace(run(f, U(k))); return p.length === 1 && p[0] !== 2; });
+  const unsure = () => until(roof, f => Two.allPlaced(f) === undefined && !oneRight(f) && toOne(f));
+  const unturned2 = (ok = () => true) => until(() => turnAll(twisted(solvedFac(3))), f => f[8] !== 3 && ok(f)), afterFirst = () => { const f = unturned2(); return run(f, rep(P.twist, reps(f))); };
+  const twoFirst = () => [
+    { t: 'المكعب كله زوايا', scenes: [
+      card('ثماني زوايا فقط', 'لا حواف هنا ولا مراكز. كل قطعة زاوية لها ثلاثة ألوان.', { make: () => ({ fac: Two.mix() }) }),
+      card('زاوية البداية تحدد الألوان', 'اختر أي زاوية فيها أبيض، وأمسك المكعب بحيث يكون أبيضها إلى الأسفل. لون جانبها الأمامي يصبح لون الوجه الأمامي كله.', { make: () => { const x = nextDoor(), a = cornerSet(x.fac, C[5]); return { fac: x.fac, lit: [27], view: 'under', mask: s => sameSet(s, a) }; } }),
+      quiz(3, i => { const x = nextDoor(), c = x.fac[24]; return i === 0 ? { q: 'ask', say: 'كيف تعرف لون الوجه الأمامي في 2×2؟', fac: x.fac, lit: [27], opts: mixUp([{ t: 'من الزاوية التي بدأت بها', ok: true }, { t: 'من المركز' }, { t: 'من أي مربع في الوجه' }]), because: 'لا توجد مراكز هنا، فالزاوية الأولى هي المرجع.' }
+        : { q: 'ask', say: 'المعلّمة هي زاوية البداية. ما لون الوجه الأمامي؟', why: 'انظر إلى جانبها الذي أمامك.', fac: x.fac, lit: [27], opts: mixUp([c, ...mixUp([1, 2, 4, 5].filter(y => y !== c)).slice(0, 2)]).map(y => ({ t: CN[y], c: y, ok: y === c })), because: `جانبها الأمامي ${CN[c].slice(2)}، فالوجه الأمامي كله سيصبح ${CN[c].slice(2)}.` }; })] },
+    { t: 'من جارتها؟', scenes: [
+      card('جارتها تشترك معها في لون الأمام', 'زاوية البداية في الأسفل على يسارك. مكان جارتها على يمينها، وهي الزاوية الأخرى التي فيها الأبيض ولون الوجه الأمامي نفسه.', { make: () => { const x = nextDoor(x => x.at === 0); return { fac: x.fac, lit: [27, 8], ...m2 }; } }),
+      quiz(3, () => { const x = nextDoor(x => x.at !== 2), c = x.fac[24], a = cornerSet(x.fac, C[5]); return { q: 'tap', say: 'المس جارة الزاوية المعلّمة', why: `نريد زاوية فيها الأبيض و${CN[c]}.`, fac: x.fac, lit: [27], ok: p => sameSet(p.set, x.set), no: p => sameSet(p.set, a) ? 'هذه هي زاوية البداية نفسها.' : !p.set.includes(0) ? 'هذه ليس فيها أبيض.' : `فيها أبيض، لكن ليس فيها ${CN[c]}.`, show: uc[x.at][0] }; })] },
+    { t: 'ضعها فوق مكانها', scenes: [
+      ...show(() => { const x = nextDoor(x => x.k); return { ...m2, fac: x.fac, chunks: [{ alg: U(x.k), why: 'ندير الصف العلوي حتى تصبح الجارة أمامنا على اليمين، فوق مكانها.', lit: [run(ID, U(x.k))[8]] }] }; }),
+      quiz(3, () => { const x = nextDoor(x => x.k); return { q: 'until', say: 'ضع جارة الزاوية المعلّمة فوق مكانها', why: 'ابحث عنها أولًا، ثم أدر الصف العلوي وأكّد.', fac: x.fac, lit: [27], until: g => sameSet(cornerSet(g, C[0]), x.set), because: `الجارة ألوانها ${names(x.set).join(' و')}، ومكانها أمامك على اليمين.` }; })] },
+    { t: 'أنزلها بالحركات الأربع', scenes: [
+      card('كرّر حتى يصبح أبيضها إلى الأسفل', 'فوق، يسار، تحت، يمين. تحتاج مرة أو ثلاثًا أو خمسًا. لا تتوقف حتى يطابق جانبها لون زاوية البداية.', { key: K.A.trigger, make: () => ({ fac: nextDoor(x => !x.k).fac, lit: [8], ...m2 }) }),
+      ...show(() => { const x = nextDoor(x => !x.k && x.n === 3); return { ...m2, fac: x.fac, chunks: parts(rep([[P.trigger, 'فوق، يسار، تحت، يمين.', [8]]], 1).concat(rep([[P.trigger, 'لم تستقر بعد، فنكرر.']], 2))) }; }),
+      quiz(3, i => { const x = nextDoor(x => !x.k && x.n === (i % 2 ? 3 : 1)); return memory('أنزل الزاوية المعلّمة إلى مكانها', 'كرّر الحركات الأربع حتى يستقر أبيضها في الأسفل.', rep(P.trigger, x.n), { fac: x.fac, lit: [8], ...m2 }); })] },
+    { t: 'الطبقة كاملة', scenes: [
+      card('أدر المكعب كله ثم كرّر', 'الزاوية التي أنزلتها تصبح على يسارك، فتبحث عن جارتها التالية. إن لم تجدها في الأعلى فهي عالقة في الأسفل: ضعها أمامك على اليمين ونفّذ الأربع مرة لتخرج.', { fac: solvedFac(3), view: 'under', ...m2 }),
+      { k: 'stage', s: 2, lvl: 0 }, { k: 'stage', s: 2, lvl: 2 }] }
+  ];
+  const twoPlaces = () => [
+    { t: 'هل الزاوية في مكانها؟', scenes: [
+      card('قارنها بالتي تحتها', 'الزاوية العلوية في مكانها إذا كان لوناها غير الأصفر هما لونا جانبي الزاوية التي تحتها، ولو كانت ملفوفة.', { make: () => ({ fac: until(roof, f => Two.inPlace(f).includes(0)), lit: [8, 29] }) }),
+      quiz(4, () => { const w = rnd(2), f = until(roof, f => Two.inPlace(f).includes(0) === !!w); return { q: 'ask', say: 'هل الزاوية المعلّمة في مكانها؟', why: 'قارن لونيها غير الأصفر بالزاوية التي تحتها.', fac: f, lit: [8], opts: [{ t: 'نعم، في مكانها', ok: !!w }, { t: 'لا', ok: !w }], because: `ألوانها ${names(cornerSet(f, C[0])).join(' و')}، والتي تحتها جانباها ${CN[f[26]]} و${CN[f[15]]}.` }; })] },
+    { t: 'ابحث عن واحدة صحيحة', scenes: [
+      card('واحدة فقط، لا أكثر', 'أدر الصف العلوي وتوقف عندما تجد زاوية واحدة فقط في مكانها. إن وجدت الأربع كلها صحيحة فقد انتهت هذه المرحلة.', { make: () => { const f = unsure(), g = run(f, U(toOne(f))); return { fac: g, lit: [uc[Two.inPlace(g)[0]][0]] }; } }),
+      ...show(() => { const f = unsure(), k = toOne(f), i = Two.inPlace(run(f, U(k)))[0]; return { fac: f, chunks: [{ alg: U(k), why: 'ندير الصف العلوي حتى تطابق زاوية واحدة ما تحتها.', lit: [run(ID, U(k))[uc[i][0]]] }] }; }),
+      quiz(2, () => ({ q: 'until', say: 'أدر حتى تصبح زاوية واحدة فقط في مكانها', why: 'اسحب خارج المكعب لترى كل الجوانب، ثم أكّد.', fac: unsure(), until: oneRight, because: 'نريد زاوية واحدة فقط لوناها مثل لوني التي تحتها.' }))] },
+    { t: 'خوارزمية التدوير', scenes: [
+      card('الصحيحة أمامك على اليمين', 'أمسك المكعب بحيث تكون الزاوية الصحيحة أمامك على اليمين. الخوارزمية تثبتها وتدوّر الثلاث الباقية، وهي نفسها المستخدمة في 3×3.', { key: K.A.cycle, make: () => ({ fac: undo(topRight(), P.cycle), lit: [8] }) }),
+      ...show(() => ({ fac: undo(topRight(), P.cycle), chunks: parts(cycleParts('', [8])) })),
+      quiz(3, () => memory('دوّر الزوايا من الذاكرة', 'يسار، فوق، يمين، الأيسر فوق. ثم: يسار، تحت، يمين، الأيسر تحت.', P.cycle, { fac: undo(topRight(), P.cycle), lit: [8] }))] },
+    { t: 'المرحلة كاملة', scenes: [
+      card('لا تجد زاوية واحدة صحيحة؟', 'أحيانًا تدير الأعلى دورة كاملة ولا تجدها. نفّذ الخوارزمية مرة من أي جهة، ثم ابحث من جديد.', { make: () => ({ fac: until(roof, f => Two.stage(f) === 6 && ![0, 1, 2, 3].some(k => oneRight(run(f, U(k))))) }) }),
+      { k: 'stage', s: 6, lvl: 0 }, { k: 'stage', s: 6, lvl: 2 }] }
+  ];
+  const twoFinish = () => [
+    { t: 'لفّ زاوية واحدة', scenes: [
+      card('حتى يصبح الأصفر فوق', 'تحت، ثم الصف السفلي يسار، فوق، ثم الصف السفلي يمين. كررها مرتين أو أربعًا حتى يصبح أصفر الزاوية فوق، ثم توقف.', { key: K.A.twist, make: () => ({ fac: unturned2(), lit: [8] }) }),
+      ...show(() => ({ fac: unturned2(f => reps(f) === 2), chunks: parts(rep([[P.twist, 'تحت، الصف السفلي يسار، فوق، الصف السفلي يمين.', [8]]], 2)) })),
+      quiz(4, i => { if (!i) { const f = turnAll(twisted(solvedFac(3))); return { q: 'tap', say: 'المس زاوية تحتاج إلى لفّ', fac: f, ok: p => p.top && p.up !== 3, no: p => !p.top ? 'نلفّ زوايا الصف العلوي فقط.' : 'هذه أصفرها فوق، فقد انتهت.', show: uc.find(s => f[s[0]] !== 3)[0] }; } const f = unturned2(f => reps(f) === (i % 2 ? 2 : 4)); return memory('لفّ الزاوية المعلّمة حتى يصبح أصفرها فوق', 'كرّر الأربع كاملة، ولا تتوقف في منتصفها.', rep(P.twist, reps(f)), { fac: f, lit: [8] }); })] },
+    { t: 'الانتقال إلى الزاوية التالية', scenes: [
+      card('الصف العلوي فقط', 'سيبدو الأسفل متخربطًا بعد أول زاوية، وهذا طبيعي. لا تغيّر المسكة، وأدر الصف العلوي وحده حتى تأتي الزاوية التالية أمامك على اليمين.', { make: () => ({ fac: afterFirst() }) }),
+      quiz(3, i => i === 0 ? { q: 'ask', say: 'انتهت الزاوية الأولى والأسفل متخربط. ماذا تفعل؟', fac: afterFirst(), opts: mixUp([{ t: 'أدير الصف العلوي فقط', ok: true }, { t: 'أدير المكعب كله' }, { t: 'أصلح الأسفل أولًا' }]), because: 'الأسفل يعود وحده عند لفّ آخر زاوية، بشرط ألا تدير إلا الصف العلوي.' }
+        : { q: 'until', say: 'أحضر الزاوية التالية إلى مكان اللفّ', why: 'مكان اللفّ أمامك على اليمين. ثم أكّد.', fac: afterFirst(), until: g => g[8] !== 3, because: 'يجب أن تكون أمامك على اليمين زاوية لونها العلوي ليس أصفر.' })] },
+    { t: 'أنهِ المكعب', scenes: [{ k: 'stage', s: 7, lvl: 0 }, { k: 'stage', s: 7, lvl: 2 }] }
+  ];
+  const twoFull = () => [{ t: 'مع المدرّب', scenes: [{ k: 'full', lvl: 0 }] }, { t: 'وحدك من البداية إلى النهاية', scenes: [{ k: 'full', lvl: 2 }] }];
+
   const STEPS = {
+    t0: twoFirst, t1: twoPlaces, t2: twoFinish, t3: twoFull,
     basics, s0: daisy, s1: cross, s2: corners, s3: middle, s4: yellow, s5: align, s6: homes, s7: finish,
     guided: () => [{ t: 'المراحل الثماني متصلة', scenes: [{ k: 'full', lvl: 0 }] }],
     solo: () => [{ t: 'من البداية إلى النهاية', scenes: [{ k: 'full', lvl: 2 }] }],

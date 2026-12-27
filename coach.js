@@ -242,8 +242,69 @@
     { id: 'ollC', lv: 2, t: 'OLL: الوجه الأصفر', d: '7 حالات', cs: 'ollC', mask: 8 },
     { id: 'pllC', lv: 2, t: 'PLL: الزوايا', d: 'حالتان', cs: 'pllC' },
     { id: 'pllE', lv: 2, t: 'PLL: الحواف', d: '4 حالات، ثم ينتهي المكعب', cs: 'pllE' },
-    { id: 'review', lv: 2, t: 'مراجعة من الذاكرة', d: '6 حالات عشوائية في كل مرة' }
+    { id: 'review', lv: 2, t: 'مراجعة من الذاكرة', d: '6 حالات عشوائية في كل مرة' },
+    { id: 't0', lv: 3, two: 1, s: 2, t: 'الطبقة الأولى بلا مراكز', d: 'زاوية البداية تحدد كل شيء', key: A.trigger, rec: 'اجعل الزاوية الصحيحة على يسارك، وضع جارتها فوق مكانها على اليمين، ثم كرّر الأربع.' },
+    { id: 't1', lv: 3, two: 1, s: 6, t: 'أماكن الزوايا العلوية', d: 'كل زاوية فوق ما يطابقها', key: A.cycle, rec: 'أدر الصف العلوي حتى تصبح زاوية واحدة فقط في مكانها، ضعها أمامك على اليمين، ثم نفّذ.' },
+    { id: 't2', lv: 3, two: 1, s: 7, t: 'لفّ الزوايا وإنهاء المكعب', d: 'أربع حركات تتكرر: تحت، يسار، فوق، يمين', key: A.twist, rec: 'كرّر الأربع حتى يصبح الأصفر فوق، ثم أدر الصف العلوي فقط إلى التالية.' },
+    { id: 't3', lv: 3, two: 1, t: 'حل 2×2 كامل', d: 'مع المدرّب، ثم وحدك' }
   ];
 
-  self.Coach = { AX, HOME, L, SIDE, at, turn, solvedFac, isSolved, parse, name, inv, real, run, look, upright, stage, STAGE, next, scramble, practice, goal, MASK, CASES, LESSONS, A, P, ID, MIX: { E, C, up, uc, fits, placed, count, U, rep, halves, sandwich, suneParts, cycleParts } };
+  /* ---------- the 2x2: a cube with corners only ----------
+     It is kept in the same 54 places as a 3x3, so the same moves and pictures work. Edges are ignored.
+     There are no real centres: "sides" are named after the first layer as it is being built. */
+  const Two = (() => {
+    const SPOT = [0, 2, 6, 8], D4 = [C[4], C[5], C[6], C[7]];
+    const small = f => f.length === 24 ? f : Array.from({ length: 24 }, (_, i) => f[(i / 4 | 0) * 9 + SPOT[i % 4]]);
+    const colours = (g, s) => s.map(i => g[i]), same = (a, b) => a.every(x => b.includes(x));
+    // Fills in the missing centres: the side colours that agree with most of the first layer.
+    function grow(f) {
+      const c = small(f), out = solvedFac(3), ring = [2, 4, 5, 1]; c.forEach((x, i) => { out[(i / 4 | 0) * 9 + SPOT[i % 4]] = x; });
+      let best = null; for (let k = 0; k < 4; k++) { const g = out.slice(); SIDE.forEach((face, j) => { for (let i = 0; i < 9; i++) if (!SPOT.includes(i)) g[face * 9 + i] = ring[(j + k) % 4]; }); const n = count(g, dc); if (!best || n > best.n) best = { n, g }; }
+      return best.g;
+    }
+    const layer = f => D4.every(s => f[s[0]] === 0) && [[24, 26], [15, 17], [51, 53], [42, 44]].every(([a, b]) => f[a] === f[b]);
+    // A top corner is in place when its two side colours are those of the corner under it.
+    const inPlace = f => uc.map((s, i) => same(colours(f, D4[i]).filter(c => c), colours(f, s)) ? i : -1).filter(i => i >= 0);
+    const solved = f => [0, 1, 2, 3, 4, 5].every(k => SPOT.every(i => f[k * 9 + i] === f[k * 9]));
+    const allPlaced = f => [0, 1, 2, 3].find(k => inPlace(run(f, U(k))).length === 4);
+    const stage2 = f => solved(f) ? 8 : !layer(f) ? 2 : allPlaced(f) === undefined ? 6 : 7;
+    // Any cube, held so that as much white as possible is already right at the bottom.
+    function upright2(f) {
+      let best = null; const c = small(f);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) { const g = grow(turn(turn(turn(c, 2, 0, null, i), 2, 1, null, j), 2, 2, null, k)), n = count(g, dc) * 10 + (fits(g, C[5]) && !fits(g, C[4]) ? 1 : 0); if (!best || n > best.n) best = { n, g }; }
+      return best.g;
+    }
+    function next2(f, cur = 0) {
+      f = grow(f); const s = stage2(f); let best = null;
+      const offer = (cost, fr, ...chunks) => { cost += dist(fr, cur) * .6; if (!best || cost < best.cost) best = { cost, s, fr, chunks: chunks.filter(c => c[0].length).map(([alg, why, lit]) => ({ alg, why, lit })) }; };
+      if (s === 2) {
+        const have = count(f, dc), views = [0, 1, 2, 3].map(r => look(f, r)), ok = r => !fits(views[r], C[4]) && (!have || fits(views[r], C[5]));
+        views.forEach((g, r) => {
+          if (!ok(r)) return; const set = [0, g[22], g[13]], at = C.findIndex(s => same(set, colours(g, s)));
+          if (at < 4) { const k = [0, 1, 2, 3].find(k => same(set, colours(run(g, U(k)), C[0]))), h = run(g, U(k)); let n = 1; while (!fits(run(h, rep(P.trigger, n)), C[4])) n++;
+            offer(n * 4 + k, r, [U(k), 'هذه جارة الزاوية التي على يسارك: فيها الأبيض ولون الوجه الأمامي. نضعها فوق مكانها، أمامنا على اليمين.', [cameFrom(U(k), 8)]], ...Array.from({ length: n }, (_, i) => [P.trigger, i ? 'لم تستقر بعد، فنكرر الحركات الأربع نفسها.' : 'فوق، يسار، تحت، يمين. نكررها حتى تنزل ويصبح أبيضها إلى الأسفل.', i ? null : [8]])); }
+          else if (at === 4) { let n = 1; while (!fits(run(g, rep(P.trigger, n)), C[4])) n++; offer(n * 4 + 2, r, ...Array.from({ length: n }, (_, i) => [P.trigger, i ? 'لم تستقر بعد، فنكرر.' : 'الزاوية في مكانها لكنها ملفوفة. نكرر الحركات الأربع حتى يصبح أبيضها إلى الأسفل.', i ? null : [29]])); }
+          else views.forEach((h, q) => { if (same(set, colours(h, C[4])) && !fits(h, C[4])) offer(40, q, [P.trigger, 'الزاوية التي نحتاجها عالقة في الأسفل. نخرجها إلى الأعلى أولًا بالحركات الأربع.', [29]]); });
+        });
+      } else if (s === 6) {
+        for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const h = run(look(f, r), U(k)), p = inPlace(h); if (p.length === 1 && p[0] === 0) offer(k ? 1 : 0, r, [U(k), 'ندير الصف العلوي حتى تصبح زاوية واحدة فقط في مكانها، أمامنا على اليمين.', [cameFrom(U(k), 8)]], ...cycleParts('هذه الزاوية تطابق ما تحتها، فنثبتها وندوّر الثلاث الباقية. ', [8])); }
+        if (!best) offer(9, cur, ...cycleParts('مهما أدرنا الأعلى لا نجد زاوية واحدة صحيحة. ننفذها مرة ثم نبحث من جديد. '));
+      } else if (s === 7) {
+        let g = look(f, cur); const chunks = [];
+        while (uc.some(c => g[c[0]] !== 3)) {
+          let k = 0; while (run(g, U(k))[8] === 3) k++;
+          if (k) { chunks.push([U(k), 'ندير الصف العلوي فقط لنأتي بالزاوية التالية إلى المكان نفسه، ولا نغيّر المسكة.']); g = run(g, U(k)); }
+          for (let first = [8]; g[8] !== 3; first = null) { chunks.push([P.twist, 'تحت، ثم الصف السفلي يسار، فوق، ثم الصف السفلي يمين. نكررها حتى يصبح الأصفر فوق.', first]); g = run(g, P.twist); }
+        }
+        const k = [0, 1, 3, 2].find(k => solved(run(g, U(k)))); chunks.push([U(k), 'الدوران الأخير، وينتهي المكعب.']);
+        offer(0, cur, ...chunks);
+      }
+      return best;
+    }
+    function mix2() { let f = solvedFac(3); for (const m of scramble(3, 20)) f = turn(f, 3, m.a, m.l, m.q); return upright2(f); }
+    function practice2(s) { for (;;) { let f = mix2(); while (stage2(f) < s) { const p = next2(f); f = grow(run(f, p.chunks.flatMap(c => c.alg), p.fr)); } if (stage2(f) === s) return f; } }
+    return { grow, small, layer, inPlace, solved, allPlaced, stage: stage2, next: next2, upright: upright2, mix: mix2, practice: practice2, colours, same };
+  })();
+
+  self.Coach = { Two, AX, HOME, L, SIDE, at, turn, solvedFac, isSolved, parse, name, inv, real, run, look, upright, stage, STAGE, next, scramble, practice, goal, MASK, CASES, LESSONS, A, P, ID, MIX: { E, C, up, uc, fits, placed, count, U, rep, halves, sandwich, suneParts, cycleParts } };
 })();
