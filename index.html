@@ -836,13 +836,16 @@ let grip = null; const spotOf = e => { const b = $('lens').getBoundingClientRect
 $('lens').addEventListener('pointerdown', e => { if (!eye.photo) return; const p = spotOf(e), d = eye.quad.map(q => Math.hypot(q[0] - p[0], q[1] - p[1])), i = d.indexOf(Math.min(...d)); if (d[i] > .16) return; msg(''); grip = { i, o: [eye.quad[i][0] - p[0], eye.quad[i][1] - p[1]] }; $('lens').setPointerCapture(e.pointerId); });
 $('lens').addEventListener('pointermove', e => { if (!grip) return; const p = spotOf(e); eye.quad[grip.i] = p.map((x, k) => Math.min(.99, Math.max(.01, x + grip.o[k]))); drawNet(); });
 for (const t of ['pointerup', 'pointercancel']) $('lens').addEventListener(t, () => { grip = null; });
+async function quickReal() { // straight after the camera, in free play
+  if (busy) return; const f = read(); busy = true; toast('أبحث عن أقصر طريق…'); const r = await solve(3, f); busy = false; if (mode !== 'ready') return; toast(); if (!r.error) quickPlan(3, f, r.moves, 'paint');
+}
 async function readCube() {
   const run = ++eye.run; stopEye(); drawEye(); msg('أقرأ الألوان…'); await loadSolver(); await wait(60); if (run !== eye.run) return;
   const r = Scan.read(eye.faces, CubeSolver.parse); $('cam').close(); (store.real ||= {})[3] = r.fac; store.realOk = r.ok ? 1 : 0; save(); paintN = 3; if (mode === 'free') { keepFree(); origin = null; }
   if (!r.ok) { mode = 'ready'; startPaint(); return toast('قرأت الألوان، لكن بعضها غير صحيح. قارنها بمكعبك وصحّحها.', 1); }
   if (K.isSolved(r.fac, 3)) return mine();
   mode = 'ready'; les = sc = null; busy = false; mask = null; light(); point(); toast(); build(r.fac, 3); look('home', 0); head();
-  deck({ say: 'هل هذا مكعبك؟', why: `${r.sure ? '' : 'لم أتأكد من بعض الألوان، فقارن بعناية. '}امسكه والأصفر فوق والأخضر أمامك، واسحب الشاشة لترى بقية الوجوه.`, keys: [['صحّح لونًا', 'brush', startPaint], ['صوّره', 'cam', openEye], ['نعم، ابدأ', '', mine, 'main']] });
+  deck({ say: 'هل هذا مكعبك؟', why: `${r.sure ? '' : 'لم أتأكد من بعض الألوان، فقارن بعناية. '}امسكه والأصفر فوق والأخضر أمامك، واسحب الشاشة لترى بقية الوجوه.`, keys: [['صحّح لونًا', 'brush', startPaint], ['صوّره', 'cam', openEye], ...(origin ? [] : [['حل سريع', 'bolt', quickReal]]), [origin ? 'نعم، ابدأ' : 'علّمني الحل', '', mine, 'main']] });
 }
 
 /* ---------- path ---------- */
