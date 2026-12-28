@@ -69,7 +69,8 @@ main{position:relative}
 #toast{position:absolute;inset-inline:16px;bottom:12px;display:grid;justify-items:center;pointer-events:none}
 #toast span{background:var(--deck);color:var(--on);border-radius:14px;padding:8px 16px;font-size:15px;max-width:44ch;text-align:center;text-wrap:balance}
 #toast span:empty{display:none}#toast.bad span{background:var(--hot);color:var(--hotink)}
-#install{position:absolute;top:8px;left:50%;transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:14px;background:var(--hot);color:var(--hotink);font-weight:600;white-space:nowrap}body:has(#chips:not([hidden]),#text.p) #install{display:none}
+#mine{position:absolute;top:8px;left:50%;transform:translateX(-50%);min-height:44px;padding:0 16px 0 18px;border-radius:14px;background:var(--key);color:var(--kink);font-weight:600;font-size:15px;white-space:nowrap;display:flex;align-items:center;gap:8px}#mine svg{width:21px;height:21px}
+#install{position:absolute;top:8px;left:50%;transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:14px;background:var(--hot);color:var(--hotink);font-weight:600;white-space:nowrap}#mine:not([hidden])~#install{top:60px}body:has(#chips:not([hidden]),#text.p) #install{display:none}
 #wait{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 </style>
 <main>
@@ -83,6 +84,7 @@ main{position:relative}
   <p id="wait">نجهّز المكعب…</p>
   <button class="ic" id="reset" aria-label="إعادة زاوية النظر" title="إعادة زاوية النظر"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg></button>
   <button class="ic" id="mute" aria-label="الصوت" title="الصوت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4z"/><path id="snd"/></svg></button>
+  <button id="mine" hidden></button>
   <button id="install" hidden>ثبّت اللعبة على جوالك</button>
   <div id="toast" role="status"><span></span></div>
 </main>
@@ -144,9 +146,34 @@ dialog::backdrop{background:rgb(0 20 24/.6)}
 </style>
 <dialog id="dlg" aria-labelledby="pt"><div id="path"></div></dialog>
 
+<style>
+#cam{padding:0 16px max(16px,env(safe-area-inset-bottom,0px));overflow:hidden auto}
+#cam[open]{display:grid;grid-template-rows:auto auto auto auto 1fr;gap:12px;align-content:start}
+#cam .top{display:flex;align-items:center;justify-content:space-between;padding-top:14px}#cam .top button{min-height:44px;padding:0 16px;border-radius:12px;background:var(--deck2);font-weight:500}
+#camSay b{display:block;font-weight:600;font-size:19px;line-height:1.4}#camSay span{color:var(--soft);font-size:15px}
+#camSay i{display:inline-block;width:1em;height:1em;border-radius:5px;vertical-align:-.14em;margin-inline:3px 5px}
+#lens{position:relative;width:min(100%,100dvh - 372px);min-width:240px;aspect-ratio:1;margin-inline:auto;border-radius:18px;overflow:hidden;background:#000;touch-action:none}
+#lens video,#lens canvas,#lens svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#lens svg{overflow:visible}
+#lens .g{fill:none;stroke:#fff;stroke-width:.9;stroke-linecap:round;stroke-linejoin:round}#lens .g.h{stroke:#000;stroke-width:2;opacity:.5}#lens.ok .g:not(.h){stroke:#5dffb0;stroke-width:1.5}
+#lens .p{fill:#fff;fill-opacity:.35;stroke:#fff;stroke-width:1;cursor:grab}
+#camMsg{position:absolute;inset-inline:10px;bottom:10px;margin:0;text-align:center;pointer-events:none;user-select:none}#camMsg span{display:inline-block;background:var(--deck);color:var(--on);border-radius:12px;padding:6px 14px;font-size:15px}#camMsg span:empty{display:none}
+#lens::after{content:"";position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}#lens.snap::after{animation:snap .35s}@keyframes snap{from{opacity:.85}}
+#minis{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;width:100%;max-width:400px;margin-inline:auto}
+#minis button{aspect-ratio:1;min-height:44px;border-radius:10px;background:var(--deck2);padding:5px;direction:ltr;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;border:2px solid transparent}#minis i{border-radius:3px;background:var(--deck)}#minis [aria-current=true]{border-color:var(--hot)}
+#camKeys{display:flex;gap:8px;align-self:end}#camKeys button{flex:1 1 0;min-height:56px;padding:4px;border-radius:14px;background:var(--key);color:var(--kink);font-weight:500;font-size:15px}#camKeys .main{flex:1.7 1 0;background:var(--hot);color:var(--hotink);font-weight:600;font-size:17px}
+</style>
+<dialog id="cam" aria-labelledby="camT">
+  <div class="top"><h2 class="big" id="camT">صوّر مكعبك</h2><button id="camX">إغلاق</button></div>
+  <div id="camSay" aria-live="polite"><b></b><span></span></div>
+  <div id="lens"><video playsinline muted></video><canvas hidden></canvas><svg viewBox="0 0 100 100" aria-hidden="true"></svg><p id="camMsg" role="status"><span></span></p></div>
+  <div id="minis" role="group" aria-label="الوجوه الستة"></div>
+  <div id="camKeys"><button id="camLive" hidden>الكاميرا</button><button id="camPic">من صورة</button><button id="camGo" class="main">التقط</button><input id="camFile" type="file" accept="image/*" hidden></div>
+</dialog>
+
 <script src="three.min.js"></script>
 <script src="coach.js"></script>
 <script src="course.js"></script>
+<script src="scan.js"></script>
 <script>
 {
 const K = Coach, $ = id => document.getElementById(id), T = THREE, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -171,6 +198,7 @@ function movePic({ f, q }) {
 }
 const V = (x, y, z) => new T.Vector3(x, y, z), AXV = [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)], Q = () => new T.Quaternion(), rad = d => d * Math.PI / 180;
 const steps = k => `${k} ${k > 2 && k < 11 ? 'حركات' : 'حركة'}`; // Arabic counts 3 to 10 in the plural
+const steps2 = k => k === 2 ? 'تلميحين' : `${k} ${k < 11 ? 'تلميحات' : 'تلميحًا'}`;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // Move names stay left-to-right inside Arabic text.
 const iso = s => s.replace(/(?<![A-Za-z0-9])[RULFDB][2']?(?: [RULFDB][2']?)*(?![A-Za-z0-9'])/g, '\u2066$&\u2069');
@@ -300,7 +328,7 @@ const sizer = new ResizeObserver(size); sizer.observe(cv.parentNode);
 const ease = t => 1 - (1 - t) ** 3;
 let last = 0;
 function frame(t) {
-  const dt = Math.min(t - last, 100); last = t;
+  const dt = Math.min(t - last, 100); last = t; if ($('cam').open) return requestAnimationFrame(frame); // the camera needs the phone's full speed
   if (anim) { anim.t += dt; const k = Math.min(1, anim.t / anim.ms); if (k >= 1) finish(); else pose(anim.list, anim.a, anim.from + (anim.to - anim.from) * ease(k)); }
   if (viewTo) { root.quaternion.slerp(viewTo, 1 - Math.exp(-dt / 90)); if (root.quaternion.angleTo(viewTo) < .004) { root.quaternion.copy(viewTo); viewTo = null; } dirty = true; }
   if (aim) { aimArrow(t); if (!anim && !drag && !still) pose(layer(aim.a, aim.l), aim.a, Math.sign(aim.q) * .34 * sway(t)); dirty = true; }
@@ -364,15 +392,16 @@ const I = {
   back: '<path d="M15 6l4 4-4 4M19 10H9a5 5 0 000 10h2"/>', hint: '<path d="M9 18h6M10 21h4M8 14a6 6 0 118 0c-.7.7-1 1.300-1 2H9c0-.7-.3-1.300-1-2z"/>',
   show: '<path d="M4 12a8 8 0 0114-5l2 2M20 4v5h-5M20 12a8 8 0 01-14 5"/>', again: '<path d="M20 12a8 8 0 11-3-6.200M20 3v5h-5"/>',
   teach: '<path d="M3 8l9-4 9 4-9 4zM7 10v5c2 2 8 2 10 0v-5"/>', bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>', brush: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.500 13v7M13 16.500h7"/>',
-  trash: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5"/>', list: '<path d="M4 6h16M4 12h16M4 18h16"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', next: '<path d="M14 6l-6 6 6 6"/>', prev: '<path d="M10 6l6 6-6 6"/>', play: '<path d="M16 5L6 12l10 7z"/>', stop: '<path d="M8 5v14M16 5v14"/>'
+  cam: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/>', trash: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5"/>', list: '<path d="M4 6h16M4 12h16M4 18h16"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', next: '<path d="M14 6l-6 6 6 6"/>', prev: '<path d="M10 6l6 6-6 6"/>', play: '<path d="M16 5L6 12l10 7z"/>', stop: '<path d="M8 5v14M16 5v14"/>'
 };
 const svg = k => k ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>` : '';
+const facePic = c => `<svg viewBox="0 0 38 38" aria-hidden="true">${[0, 1, 2].flatMap(i => [0, 1, 2].map(j => `<rect class="t" x="${1 + j * 12}" y="${1 + i * 12}" width="11" height="11" rx="2.500"${i === 1 && j === 1 ? ` style="fill:${HEX[c]};opacity:1"` : ''}/>`)).join('')}</svg>`; // a face known by its centre
 let keyFns = [], keySig = '';
 // keys: [label, icon, action, 'main'?]
 function deck({ say = '', why = '', chips, keys, pal, pic, tag, opts }) {
   $('tag').hidden = !tag; if (tag) { $('tagT').textContent = tag[0]; $('tagP').textContent = tag[1]; $('tagP').className = tag[2] ? 't' : ''; }
   $('opts').hidden = !opts; if (opts) { $('opts').className = opts.some(o => o.t.length > 18) ? 'long' : opts.every(o => o.t.length < 3) ? 'tiny' : ''; $('opts').innerHTML = opts.map((o, i) => `<button data-o="${i}" class="${o.mark || ''}">${o.c === undefined ? '' : `<i style="background:${HEX[o.c]}"></i>`}${o.t}</button>`).join(''); }
-  $('pic').hidden = !pic; $('text').className = pic ? 'p' : ''; if (pic) $('pic').innerHTML = movePic(pic);
+  $('pic').hidden = !pic; $('text').className = pic ? 'p' : ''; if (pic) $('pic').innerHTML = pic.c === undefined ? movePic(pic) : facePic(pic.c);
   $('say').textContent = iso(say); $('why').textContent = iso(why);
   $('chips').hidden = !chips; $('chips').style.direction = store.letters ? 'ltr' : 'rtl'; if (chips) $('chips').innerHTML = chips.alg.map((m, i) => chips.hide && i >= chips.i ? `<span class="chip q ${i === chips.i ? 'c' : ''}">؟</span>` : `<span class="chip ${i < chips.i ? 'd' : i === chips.i ? 'c' : ''}" role="img" aria-label="${moveText(m.f, m.q)}">${movePic(m)}${store.letters ? K.name(m) : ''}</span>`).join('');
   $('pal').hidden = !pal;
@@ -385,12 +414,13 @@ let toastT; function toast(s = '', bad) { clearTimeout(toastT); $('toast').class
 const fmt = ms => { const c = Math.floor(ms / 10), s = Math.floor(c / 100), p = x => String(x).padStart(2, '0'); return `${Math.floor(s / 60)}:${p(s % 60)}.${p(c % 100)}`; };
 let clockS = ''; function clock() { const s = fmt(free.t); if (s === clockS) return; clockS = s; $('clock').innerHTML = [...s].map(c => `<i${/\d/.test(c) ? '' : ' class="p"'}>${c}</i>`).join(''); }
 function head() {
-  const lesson = mode !== 'free'; $('nav').hidden = !lesson; $('nowT').toggleAttribute('data-more', mode === 'lesson' && !les.adhoc); $('stats').hidden = lesson;
+  const lesson = mode !== 'free', own = mode === 'lesson' && !les.adhoc && n === 3 && !les.L.two && (les.L.s !== undefined || les.id === 'guided' || les.id === 'solo'); $('nav').hidden = !lesson;
+  if (own !== !$('mine').hidden || own) { $('mine').hidden = !own; $('mine').innerHTML = `${svg('cam')}<span>${store.realOk ? 'تمرّن على مكعبي' : 'أضف صورة مكعبي'}</span>`; } $('nowT').toggleAttribute('data-more', mode === 'lesson' && !les.adhoc); $('stats').hidden = lesson;
   $('tabLearn').setAttribute('aria-pressed', store.tab === 'learn'); $('tabFree').setAttribute('aria-pressed', store.tab === 'free');
   if (mode === 'lesson') {
     $('nowT').textContent = les.adhoc ? les.t : `${les.L.two ? '\u20662×2\u2069 – ' : ''}الدرس ${numOf(les.L)}: ${les.t}`;
     $('nowL').textContent = sc.k === 'full' ? (sc.top < 8 ? stageLesson(sc.plan ? sc.plan.s : sc.top).t : '') : les.adhoc ? '' : `الخطوة ${les.st + 1}/${les.steps.length}`;
-    const st = sc.plan?.s ?? sc.top, [len, on] = sc.k === 'full' ? n === 2 ? [3, { 2: 0, 6: 1, 7: 2 }[st] ?? 3] : [8, st] : [les.steps.length, les.st + (sc.over && lastScene() ? 1 : 0)];
+    const st = sc.plan?.s ?? sc.top, [len, on] = les.adhoc === 'mine' ? [8, les.s + (sc.over ? 1 : 0)] : sc.k === 'full' ? n === 2 ? [3, { 2: 0, 6: 1, 7: 2 }[st] ?? 3] : [8, st] : [les.steps.length, les.st + (sc.over && lastScene() ? 1 : 0)];
     $('pips').innerHTML = len > 1 ? Array.from({ length: len }, (_, i) => `<i class="${i < on ? 'd' : i === on ? 'c' : ''}"></i>`).join('') : '';
   } else if (mode === 'paint' || mode === 'ready') { $('nowT').textContent = 'مكعبك الحقيقي'; $('nowL').textContent = `\u2066${n}×${n}\u2069`; $('pips').innerHTML = ''; }
   else { $('cnt').textContent = free.hist.length - free.scr; const b = store.best[n]; $('best').textContent = b ? fmt(b) : 'لا يوجد'; $('sizes').value = n; clockS = ''; clock(); }
@@ -416,7 +446,7 @@ function adhoc(t, scene, from) { les = { id: '', t, steps: [{ t, scenes: [].conc
 
 function enter(st, i) {
   les.st = st; les.i = i; les.scenes = les.steps[st].scenes; busy = false; toast(); point();
-  const x = les.scenes[i]; sc = { ...x, ...(x.k === 'quiz' ? { make: x.make, good: 0, asked: 0 } : x.make?.()), hist: [], top: 0, clean: 0, plan: null };
+  const x = les.scenes[i]; sc = { ...x, ...(x.k === 'quiz' ? { make: x.make, good: 0, asked: 0 } : x.make?.()), hist: [], trail: [], top: 0, clean: 0, plan: null };
   const two = sc.size === 2 || les.L?.two; if (two) sc.size = 2;
   if (sc.k === 'quiz') { save(); return ask(); }
   let f = sc.fac;
@@ -435,14 +465,14 @@ function setPlan(p, note = '') {
   sc.plan = { ...p, c: 0, i: 0, rem: p.chunks[0].alg[0].q }; sc.arrow = !sc.hush;
   if (sc.k === 'full' && sc.lvl === 0) setMask(p.s < 6 ? K.MASK[p.s] : null);
   if (sc.k !== 'quiz' && !p.chunks[0].lit) light();
-  if (p.fr !== hold) note += n === 2 ? `أدر المكعب كله: الوجه ${['', 'الأيمن', 'الخلفي', 'الأيسر'][(p.fr - hold + 4) % 4]} يصبح أمامك` : `أدر المكعب كله: المركز ال${CN[K.look(read(), p.fr)[22]]} أمامك`;
+  if (p.fr !== hold && sc.real) sc.plan.face = 1; else if (p.fr !== hold) note += n === 2 ? `أدر المكعب كله: الوجه ${['', 'الأيمن', 'الخلفي', 'الأيسر'][(p.fr - hold + 4) % 4]} يصبح أمامك` : `أدر المكعب كله: المركز ال${CN[K.look(read(), p.fr)[22]]} أمامك`;
   if (p.fr !== hold || viewKey !== 'home') look('home', p.fr);
   spot(); if (note) toast(note); aimNext();
 }
 const spot = () => { const p = sc.plan, l = p.chunks[p.c].lit; if (l && !p.i) light(l, p.fr); };
 const want = () => { const p = sc?.plan; return p ? { m: p.chunks[p.c].alg[p.i], f: K.real(p.chunks[p.c].alg[p.i].f, p.fr), q: p.rem } : null; };
-function aimNext() { const w = want(); if (w && root.quaternion.angleTo(VIEW.home.clone().multiply(tilt(0, -90 * hold))) > .8) look('home', hold); if (w && sc.arrow) point(...toAxis(w.f, w.q)); else point(); }
-const canTurn = () => !busy && (mode === 'free' || mode === 'lesson' && !!sc && !sc.over && !sc.locked && sc.k !== 'card' && sc.k !== 'watch' && sc.q !== 'tap' && sc.q !== 'ask');
+function aimNext() { const w = want(); if (w && root.quaternion.angleTo(VIEW.home.clone().multiply(tilt(0, -90 * hold))) > .8) look('home', hold); if (w && sc.arrow && !sc.plan.face) point(...toAxis(w.f, w.q)); else point(); }
+const canTurn = () => !busy && (mode === 'free' || mode === 'lesson' && !!sc && !sc.over && !sc.locked && !sc.rest && !sc.plan?.face && sc.k !== 'card' && sc.k !== 'watch' && sc.q !== 'tap' && sc.q !== 'ask');
 
 // May this turn stand? Where one move is expected, a wrong turn springs back and the reason is shown.
 function allow(a, l, q) {
@@ -458,7 +488,7 @@ function allow(a, l, q) {
 function turned(a, l, q) {
   if (mode === 'free') return freeTurned(a, l, q);
   if (mode !== 'lesson' || sc.over || sc.locked) return;
-  sc.hist.push([a, l, q]); const w = want(), m = toFace(a, l, q);
+  sc.hist.push([a, l, q]); const w = want(), m = toFace(a, l, q); if (sc.real) { sc.trail.push(sc.plan && { ...sc.plan }); keepMine(); }
   if (w) {
     const p = sc.plan; toast();
     if (w.q === 2 && m.q !== 2) { p.rem = m.q; aimNext(); draw(); return; }
@@ -477,6 +507,7 @@ function planEnd() {
   sc.top = Math.max(sc.top, lab().stage(f)); sc.clean = sc.hist.length;
   if (sc.k === 'do' || sc.k === 'watch' || reached()) return sceneDone();
   if (sc.lvl === 2) { light(); toast('أكمل أنت من هنا'); return draw(); }
+  if (sc.real) { sc.rest = 1; light(); setMask(null); click(); return draw(); }
   const p = lab().next(f, hold), fresh = sc.k === 'full' && p.s !== sc.at; sc.at = p.s;
   setPlan(p, fresh ? `المرحلة التالية: ${stageLesson(p.s).t}. ` : ''); draw();
 }
@@ -492,7 +523,7 @@ async function play(first = 0) {
 async function undoMove() { if (busy || !sc.hist.length) return; busy = true; const [a, l, q] = sc.hist.pop(); await spinP(a, l, norm(-q), 130); sc.clean = Math.min(sc.clean, sc.hist.length); busy = false; draw(); }
 async function hint() {
   if (busy) return; sc.hints = (sc.hints || 0) + 1; busy = true; const me = sc;
-  if (sc.hist.length > sc.clean) { toast('نرجع إلى آخر نقطة سليمة'); while (me === sc && sc.hist.length > sc.clean) { const [a, l, q] = sc.hist.pop(); await spinP(a, l, norm(-q), 80); } }
+  if (!sc.real && sc.hist.length > sc.clean) { toast('نرجع إلى آخر نقطة سليمة'); while (me === sc && sc.hist.length > sc.clean) { const [a, l, q] = sc.hist.pop(); await spinP(a, l, norm(-q), 80); } }
   busy = false; if (me !== sc) return; setPlan(lab().next(model(), hold)); draw();
 }
 
@@ -534,7 +565,7 @@ function sceneDone() {
   sc.over = true; sc.plan = null; point(); light();
   if (sc.k !== 'quiz' && sc.k !== 'watch') setMask(null);
   if (lastScene()) {
-    if (les.adhoc) { if (les.adhoc === 'free') { free.fac = read(); free.phase = 'idle'; } party(); }
+    if (les.adhoc) { if (les.adhoc === 'mine') credit(); if (les.adhoc === 'free') { free.fac = read(); free.phase = 'idle'; } party(); }
     else if (sc.k !== 'stage' || !(sc.hints > 1)) {
       store.step[les.id] = Math.max(passed(les.id), les.st + 1);
       if (passed(les.id) >= les.steps.length && lastStep()) { store.done[les.id] = 1; store.cur = nextOf(les.L)?.id || les.id; party(); }
@@ -547,8 +578,9 @@ const restep = () => enter(les.st, 0);
 const skipKey = () => !les.adhoc && (store.done[les.id] || passed(les.id) > les.st) ? [['تخطَّ', 'next', () => !lastScene() ? enter(les.st, les.i + 1) : lastStep() ? openPath() : enter(les.st + 1, 0)]] : [];
 // One place back: the part before this one, then the step before it. False when there is nothing earlier.
 function goBack() {
+  if ($('cam').open) { $('cam').close(); return true; }
   if ($('dlg').open) { $('dlg').close(); return true; }
-  if (mode === 'paint' || mode === 'ready') { if (mode === 'paint') keepReal(); goFree(); return true; }
+  if (mode === 'paint' || mode === 'ready') { if (mode === 'paint') keepReal(); home(); return true; }
   if (mode !== 'lesson') return false;
   if (sc) sc.auto = false; if (les.adhoc) { leaveAdhoc(); return true; }
   if (!les.i && !les.st) return false;
@@ -559,8 +591,9 @@ function draw() {
   const tag = les.adhoc ? null : [les.steps[les.st].t, phase(sc) + (sc.k === 'quiz' && !sc.over ? `: ${sc.good} من ${sc.n}` : ''), phase(sc) === 'اختبار'];
   if (sc.over) return drawOver(tag);
   if (sc.k === 'quiz') return drawQuiz(tag);
-  if (sc.k === 'card') return deck({ tag, say: sc.say, why: sc.why, chips: sc.key && { alg: K.parse(sc.key), i: -1 }, keys: [les.i || les.st ? ['السابق', 'prev', () => les.i ? enter(les.st, les.i - 1) : enter(les.st - 1, 0)] : les.adhoc ? ['إنهاء', 'x', leaveAdhoc] : ['المسار', 'list', openPath], [sc.go || (les.scenes[les.i + 1].k === 'quiz' ? 'ابدأ الاختبار' : 'التالي'), '', () => enter(les.st, les.i + 1), 'main']] });
+  if (sc.k === 'card') return deck({ tag, say: sc.say, why: sc.why, chips: sc.key && { alg: K.parse(sc.key), i: -1 }, keys: sc.keys || [les.i || les.st ? ['السابق', 'prev', () => les.i ? enter(les.st, les.i - 1) : enter(les.st - 1, 0)] : les.adhoc ? ['إنهاء', 'x', leaveAdhoc] : ['المسار', 'list', openPath], [sc.go || (les.scenes[les.i + 1].k === 'quiz' ? 'ابدأ الاختبار' : 'التالي'), '', () => enter(les.st, les.i + 1), 'main']] });
   const w = want();
+  if (sc.real) { const o = drawMine(w); if (o) return deck(o); }
   if (w) {
     const c = sc.plan.chunks[sc.plan.c], o = { tag, say: moveText(w.m.f, w.q), why: c.why, pic: { f: w.m.f, q: w.q }, chips: c.alg.length > 1 && { alg: c.alg, i: sc.plan.i } };
     if (sc.k === 'watch') return deck({ ...o, keys: [[sc.auto ? 'إيقاف' : 'تشغيل', sc.auto ? 'stop' : 'play', () => play()], ['جرّبها بنفسك', '', () => enter(les.st, les.i + 1), 'main']] });
@@ -582,13 +615,14 @@ function drawQuiz(tag) {
 }
 function drawOver(tag) {
   if (!lastScene()) { const nx = les.scenes[les.i + 1]; return deck({ tag, say: sc.k === 'watch' ? 'هل اتضحت الحركة؟' : 'أحسنت!', why: sc.k === 'watch' ? 'أعد المشاهدة كما تشاء، ثم جرّبها بإصبعك والسهم معك.' : phase(nx) === 'اختبار' ? 'الآن الاختبار: دون سهم. إن أخطأت نشرح لك ونعيد.' : '', keys: [[sc.k === 'watch' ? 'شاهد مرة أخرى' : 'إعادة', 'again', () => enter(les.st, les.i)], [phase(nx) === 'اختبار' ? 'ابدأ الاختبار' : 'جرّبها بنفسك', '', () => enter(les.st, les.i + 1), 'main']] }); }
+  if (les.adhoc === 'mine') return deck(overMine());
   if (les.adhoc) return deck({ say: 'انحل المكعب!', why: `في ${steps(sc.hist.length)}.`, keys: [['رجوع إلى اللعب', '', () => goFree(), 'main']] });
   if (sc.k === 'stage' && sc.hints > 1) return deck({ tag, say: 'أنهيتها، لكن بتلميحات كثيرة', why: `استخدمت ${sc.hints} تلميحات. أعد الاختبار بتلميح واحد على الأكثر لتُفتح الخطوة التالية.`, keys: [['أعد الشرح', 'teach', restep], ['أعد الاختبار', '', () => enter(les.st, les.i), 'main']] });
   if (!lastStep()) return deck({ tag: [tag[0], 'نجحت ✓'], say: `نجحت في الخطوة ${les.st + 1} من ${les.steps.length}`, why: `التالية: ${les.steps[les.st + 1].t}.`, keys: [['أعد الخطوة', 'again', restep], ['الخطوة التالية', '', () => enter(les.st + 1, 0), 'main']] });
   const nx = nextOf(les.L);
   deck({ tag: [tag[0], 'نجحت ✓'], say: `أتممت درس «${les.t}»`, why: nx ? `التالي: ${nx.t}. ${nx.d}.` : les.L.two ? 'تحل الآن مكعب 2×2 كاملًا. الخوارزميات نفسها ستفيدك في 3×3.' : 'أكملت المسار كله. انتقل إلى اللعب الحر وابدأ بتحطيم أهداف السرعة.', keys: [['المسار', 'list', openPath], ['إعادة', 'again', () => openLesson(les.id, 0)], [nx ? 'الدرس التالي' : les.L.two ? 'أكمل دروس 3×3' : 'ابدأ السباق', '', () => nx ? openLesson(nx.id) : les.L.two ? openLesson((K.LESSONS.find(l => !l.two && !store.done[l.id]) || K.LESSONS[0]).id) : goFree(), 'main']] });
 }
-function leaveAdhoc() { if (sc) sc.auto = false; finish(); if (les.adhoc === 'free') { free.fac = read(); free.phase = 'idle'; free.hist = []; free.scr = 0; } goFree(); }
+function leaveAdhoc() { if (sc) sc.auto = false; finish(); if (les.adhoc === 'mine') return home(); if (les.adhoc === 'free') { free.fac = read(); free.phase = 'idle'; free.hist = []; free.scr = 0; } goFree(); }
 
 /* ---------- free play ---------- */
 let free = { n: 3, fac: null, hist: [], scr: 0, t: 0, phase: 'idle', assist: false };
@@ -646,13 +680,13 @@ const RN2 = ['الوجه الأمامي', 'أدر المكعب: الوجه ال�
 let pen = 0, side = 0, paintN = 3, wiped = null;
 const fixed = i => paintN === 3 && i % 9 === 4; // only the centres of a 3x3 are known beforehand
 const bare = () => K.solvedFac(paintN).map((c, i) => fixed(i) ? c : -1);
-const keepReal = () => { (store.real ||= {})[paintN] = read(); save(); };
-function startPaint() { if (busy) return; finish(); if (mode === 'free') { keepFree(); paintN = n === 2 ? 2 : 3; } mode = 'paint'; mask = null; point(); light(); toast(); side = 0; pen = 0; wiped = null; build(store.real?.[paintN] || bare(), paintN); hold = 0; viewKey = 'home'; lookFace(2); drawPaint(); }
+const keepReal = () => { const f = read(); if (paintN === 3 && String(f) !== String(store.real?.[3])) store.realOk = 0; (store.real ||= {})[paintN] = f; save(); };
+function startPaint() { if (busy) return; finish(); if (mode === 'free') { keepFree(); origin = null; paintN = n === 2 ? 2 : 3; } mode = 'paint'; mask = null; point(); light(); toast(); side = 0; pen = 0; wiped = null; build(store.real?.[paintN] || bare(), paintN); hold = 0; viewKey = 'home'; lookFace(2); drawPaint(); }
 function drawPaint() {
   head(); const f = read(), left = CN.map((_, c) => paintN ** 2 - f.filter(x => x === c).length), all = f.every(c => c >= 0);
   $('pal').innerHTML = HEX.map((h, c) => `<button data-c="${c}" style="background:${h}${c === 1 || c === 5 ? ';color:#fff' : ''}" aria-pressed="${c === pen}" aria-label="${CN[c]}، بقي ${left[c]}">${left[c]}</button>`).join('');
   deck({ say: paintN === 2 ? RN2[side] : `${RN[side]}: مركزه ${CN[K.HOME[ROUND[side]]]}`, why: side ? 'اختر اللون ثم المس المربعات كما تراها في مكعبك.' : paintN === 2 ? 'امسك مكعبك كما تحب ولا تغيّر المسكة. اختر لونًا ثم المس المربعات.' : 'امسك مكعبك والأصفر فوق والأخضر أمامك. اختر لونًا ثم المس المربعات.', pal: 1,
-    keys: [['إلغاء', 'x', () => { keepReal(); goFree(); }], wiped ? ['استرجاع', 'back', unwipe] : ['مسح الكل', 'trash', wipe], ['السابق', 'prev', () => step(5)], ['التالي', 'next', () => step(1)], ['تحقّق', '', check, 'main']] });
+    keys: [['إلغاء', 'x', goBack], ...(paintN === 3 ? [['صوّره', 'cam', openEye]] : []), wiped ? ['استرجاع', 'back', unwipe] : ['مسح الكل', 'trash', wipe], ['السابق', 'prev', () => step(5)], ['التالي', 'next', () => step(1)], ['تحقّق', '', check, 'main']] });
   if (all && left.every(x => !x)) toast('اكتملت الألوان. اضغط «تحقّق».');
 }
 // Clears every colour at once. Until the next tap, the same button brings them back.
@@ -674,14 +708,141 @@ async function check() {
   if (CN.some((_, c) => f.filter(x => x === c).length !== paintN ** 2)) return toast(`يجب أن يتكرر كل لون ${paintN === 2 ? '4' : '9'} مرات. راجع الأرقام فوق الألوان.`, 1);
   busy = true; const r = await solve(paintN, f); busy = false; if (mode !== 'paint') return;
   if (r.error) return toast(BAD[r.error], 1); if (!r.moves.length) return toast('مكعبك محلول أصلًا!');
-  mode = 'ready'; head(); look('home', 0); toast();
+  if (paintN === 3) { store.realOk = 1; save(); } mode = 'ready'; head(); look('home', 0); toast();
   deck({ say: 'مكعبك صحيح ويمكن حله', why: `أقصر حل وجدته ${steps(r.moves.length)}. ولتتعلم، اختر الحل مع المدرّب.`, keys: [['تعديل', 'brush', startPaint], ['حل سريع', 'bolt', () => quickPlan(paintN, f, r.moves, 'paint')], ['علّمني الحل', '', () => teachReal(f), 'main']] });
 }
 
 // The coach holds a 2x2 with some white at the bottom, so the learner first copies that hold.
 function teachReal(f) {
-  if (paintN === 3) return adhoc('حل مع المدرّب', { k: 'full', lvl: 0, fac: f }, 'paint');
+  if (paintN === 3) return mine();
   const g = K.Two.upright(f); adhoc('حل مع المدرّب', [{ k: 'card', size: 2, fac: g, go: 'مكعبي مثل الصورة', say: 'أدر مكعبك كله حتى يطابق الصورة', why: 'قارن الوجوه الثلاثة الظاهرة: الأعلى والأمامي والأيمن. لا تحرّك أي طبقة بعد.' }, { k: 'full', lvl: 0, size: 2, fac: g }], 'paint');
+}
+
+/* ---------- the learner's own 3x3: its colours are kept in store.real[3] and follow every move he makes with it ---------- */
+let origin = null; // the place in the lessons to go back to; null when he came from free play
+const keepMine = () => { store.real[3] = read(); save(); };
+function home() { // back to where he came from
+  toast(); if (!origin) return goFree(); const o = origin; openLesson(o.id, o.st); if (o.i && o.i < les.scenes.length) enter(les.st, o.i);
+}
+function openMine() {
+  finish(); if (sc) sc.auto = false; if (mode === 'lesson' && !les.adhoc) { origin = { id: les.id, st: les.st, i: les.i }; store.tab = 'learn'; }
+  if (store.realOk) mine(); else openEye();
+}
+$('mine').onclick = openMine;
+function mine() {
+  const f = store.real[3]; if (K.isSolved(f, 3)) { store.realOk = 0; home(); return toast('مكعبك محلول! اخلطه ثم صوّره من جديد.'); }
+  const s = K.stage(f), L = K.LESSONS.find(l => l.s === s && !l.two), at = origin && K.LESSONS.find(l => l.id === origin.id), have = K.STAGE[s](f);
+  const work = lvl => ({ k: 'stage', s, lvl, had: have, real: 1, make: () => ({ fac: store.real[3].slice() }) }), go = lvl => () => { les.scenes[1] = work(lvl); enter(0, 1); };
+  const card = { k: 'card', fac: f, say: at?.s > s ? `قبل «${at.t}» يحتاج مكعبك إلى «${L.t}»` : at?.s < s ? `مكعبك تجاوز «${at.t}» ووصل إلى «${L.t}»` : `مكعبك الآن في «${L.t}»`,
+    why: `${have ? `جاهز ${have} من 4. ` : ''}امسكه والأصفر فوق والأخضر أمامك، وتأكد أنه مثل الشاشة.`, keys: [['تغيّر، صوّره', 'cam', openEye], ['تمرّن وحدك', 'teach', go(2)], ['تمرّن مع السهم', '', go(0), 'main']] };
+  if (!origin) store.tab = 'free'; les = { id: '', t: `${origin ? `الدرس ${numOf(L)}: ${L.t}` : L.t} على مكعبك`, s, adhoc: 'mine', steps: [{ t: L.t, scenes: [card, work(0)] }] }; mode = 'lesson'; enter(0, 0);
+}
+// He turns the real cube and tells the game; the game never runs ahead of his hands.
+function drawMine(w) {
+  const f = model(), tag = [les.steps[0].t, `${K.STAGE[sc.s](f)} من 4`, sc.lvl === 2], back = ['تراجع', 'back', unstep], off = ['مكعبي مختلف', 'cam', openEye];
+  if (sc.rest) return { tag, say: 'قطعة أخرى في مكانها', why: 'قارن مكعبك بالشاشة قبل أن نكمل.', keys: [back, off, ['مطابق، أكمل', '', resume, 'main']] };
+  if (w && sc.plan.face) { const c = K.look(f, sc.plan.fr)[22]; return { tag, say: `أدر مكعبك كله: المركز ال${CN[c]} أمامك`, why: 'الأصفر يبقى فوق. لا تحرّك أي طبقة.', pic: { c }, keys: [back, off, ['أدرته', '', () => { if (busy) return; sc.plan.face = 0; aimNext(); draw(); }, 'main']] }; }
+  if (w) { const c = sc.plan.chunks[sc.plan.c]; return { tag, say: moveText(w.m.f, w.q), why: c.why, pic: { f: w.m.f, q: w.q }, chips: c.alg.length > 1 && { alg: c.alg, i: sc.plan.i }, keys: [back, off, ['نفّذتها', '', showMe, 'main']] }; }
+  const L = K.LESSONS.find(l => l.s === sc.s && !l.two); return { tag, say: `وحدك الآن: ${L.t}`, why: 'نفّذ كل حركة على الشاشة وعلى مكعبك معًا.', chips: L.key && { alg: K.parse(L.key), i: -1 }, keys: [back, off, ['تلميح', 'hint', hint]] };
+}
+function resume() { if (busy) return; sc.rest = 0; setMask(K.MASK[sc.s]); setPlan(K.next(model(), hold)); draw(); }
+async function unstep() {
+  if (busy || anim) return; if (!sc.hist.length) return toast('هذه أول حركة.'); const me = sc; busy = true; const [a, l, q] = sc.hist.pop(), t = sc.trail.pop(); point();
+  await spinP(a, l, norm(-q), 220); if (me !== sc) return; busy = false; keepMine(); toast('أعد هذه الحركة على مكعبك أيضًا'); if (sc.rest) { sc.rest = 0; setMask(K.MASK[sc.s]); }
+  sc.plan = t; if (t) { if (t.fr !== hold) look('home', t.fr); spot(); aimNext(); } else light(); draw();
+}
+// Doing at least half a stage alone on the real cube shows that the lesson is understood, so it is passed.
+function credit() {
+  const l = K.LESSONS.find(x => x.s === sc.s && !x.two), all = Course.steps(l.id), last = all.length - 1; if (K.isSolved(read(), 3)) store.realOk = 0;
+  if (sc.lvl === 2 && !(sc.hints > 1) && sc.had < 3 && !store.done[l.id]) { store.step[l.id] = last + 1; store.done[l.id] = 1; if (store.cur === l.id) store.cur = nextOf(l)?.id || l.id; sc.won = 1; }
+  if (sc.won && origin?.id === l.id) origin = { id: store.cur, st: undefined, i: 0 }; else if (origin?.id === l.id && origin.st === last) origin.i = all[last].scenes.length - 1;
+}
+function overMine() {
+  const t = K.stage(read()), l = K.LESSONS.find(x => x.s === sc.s && !x.two), out = [origin ? 'رجوع إلى الدروس' : 'رجوع إلى اللعب', origin ? 'list' : 'x', home];
+  if (t > 7) return { say: 'حللت مكعبك الحقيقي!', why: 'كل حركة نفّذتها بيدك. اخلطه وصوّره متى أردت حله من جديد.', keys: [[out[0], '', home, 'main']] };
+  const nx = K.LESSONS.find(x => x.s === t && !x.two), say = `اكتملت «${l.t}» على مكعبك!`, more = ['أكمل على مكعبي', 'next', mine];
+  if (!origin || store.done[nx.id]) return { say, why: `المرحلة التالية: ${nx.t}. وضع مكعبك محفوظ.`, keys: [out, [more[0], '', mine, 'main']] };
+  if (store.done[l.id]) return { say, why: `${sc.won ? 'واحتُسب الدرس ناجحًا. ' : ''}مكعبك محفوظ. تعلّم «${nx.t}» ثم طبّقه عليه.`, keys: [more, ['الدرس التالي', '', () => openLesson(nx.id), 'main']] };
+  return { say, why: sc.lvl === 2 ? `${sc.hints > 1 ? `استخدمت ${steps2(sc.hints)}` : 'كانت أغلب القطع جاهزة من قبل'}، فلم يُحتسب اختبارًا. أكمل درسك.` : 'مكعبك محفوظ. أكمل درسك، ثم طبّق المرحلة التالية عليه.', keys: [more, ['أكمل الدرس', '', home, 'main']] };
+}
+
+/* ---------- the camera: six faces, one after another ---------- */
+const ABOVE = [5, 3, 3, 2, 3, 3]; // the colour above each face while it is shown, face order U R F D L B
+const eye = { side: 0, faces: [], quad: null, photo: null, stream: null, good: 0, after: 0, prev: null, run: 0 };
+const film = $('lens').querySelector('video'), still2 = $('lens').querySelector('canvas'), net = $('lens').querySelector('svg'), scr = document.createElement('canvas'), sx = scr.getContext('2d', { willReadFrequently: true });
+const square = () => [[.12, .15], [.88, .15], [.88, .91], [.12, .91]], msg = t => { const e = $('camMsg').firstElementChild; if (e.textContent !== t) e.textContent = t; };
+function openEye() {
+  if (busy) return; finish(); point(); Object.assign(eye, { side: 0, faces: [], quad: square(), photo: null, good: 0, after: 0, prev: null }); still2.hidden = true; msg('');
+  drawEye(); $('cam').showModal(); startEye();
+}
+async function startEye() {
+  const run = ++eye.run; stopEye(); msg('نفتح الكاميرا…');
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } } });
+    if (run !== eye.run || !$('cam').open) return st.getTracks().forEach(t => t.stop()); // closed while he was being asked
+    eye.stream = st; film.srcObject = st; await film.play(); msg(''); drawEye(); watch(run);
+  } catch (e) { if (run !== eye.run) return; stopEye(); drawEye(); msg(e?.name === 'NotAllowedError' ? 'الكاميرا غير مسموحة. اسمح بها، أو أضف صورة لكل وجه.' : 'لا توجد كاميرا متاحة هنا. أضف صورة لكل وجه.'); }
+}
+function stopEye() { eye.stream?.getTracks().forEach(t => t.stop()); eye.stream = null; film.srcObject = null; }
+$('cam').addEventListener('close', () => { eye.run++; stopEye(); if (mode === 'lesson' && sc) { aimNext(); draw(); } });
+$('camX').onclick = () => $('cam').close();
+addEventListener('visibilitychange', () => { if ($('cam').open && !eye.photo && !document.hidden && eye.stream?.getTracks()[0].readyState !== 'live') startEye(); });
+
+const wantC = () => K.HOME[ROUND[eye.side]], dot = c => `<i style="background:${HEX[c]}"></i>`;
+function drawEye() {
+  const c = wantC(), up = ABOVE[ROUND[eye.side]], live = !!eye.stream;
+  $('camSay').firstElementChild.innerHTML = `الوجه ${eye.faces.filter(Boolean).length + (eye.faces[ROUND[eye.side]] ? 0 : 1)} من 6: مركزه ${dot(c)}${CN[c]}`; $('camSay').lastElementChild.innerHTML = `اجعل الوجه ${dot(up)}ال${CN[up]} إلى الأعلى${eye.photo ? '، واسحب الدوائر إلى أركان الوجه.' : '، واملأ المربعات بالوجه.'}`;
+  $('minis').innerHTML = ROUND.map((f, i) => `<button data-i="${i}" aria-current="${i === eye.side}" aria-label="الوجه ال${CN[K.HOME[f]]}${eye.faces[f] ? '، صُوّر' : ''}">${Array.from({ length: 9 }, (_, k) => `<i style="background:${eye.faces[f] ? k === 4 ? HEX[K.HOME[f]] : seen(eye.faces[f][k]) : k === 4 ? HEX[K.HOME[f]] : ''}"></i>`).join('')}</button>`).join('');
+  $('camLive').hidden = !eye.photo || !navigator.mediaDevices; $('camPic').hidden = !eye.photo && !live; $('camPic').textContent = eye.photo ? 'صورة أخرى' : 'من صورة'; $('camGo').textContent = eye.photo ? 'اعتمد هذا الوجه' : live ? 'التقط' : 'أضف صورة'; drawNet();
+}
+const seen = ([r, g, b]) => { const k = 235 / Math.max(r, g, b, 40); return `rgb(${r * k | 0} ${g * k | 0} ${b * k | 0})`; }; // what the camera saw, brightened
+function drawNet() {
+  const H = Scan.warp(eye.quad), P = (u, v) => H(u, v).map(x => (x * 100).toFixed(2)).join(' '), d = [0, 1, 2, 3].map(i => `M${P(i / 3, 0)}L${P(i / 3, 1)}M${P(0, i / 3)}L${P(1, i / 3)}`).join(''), [x, y] = H(.5, .5);
+  net.innerHTML = `<path class="g h" d="${d}"/><path class="g" d="${d}"/><path d="M${P(.02, -.065)}L${P(.98, -.065)}" stroke="${HEX[ABOVE[ROUND[eye.side]]]}" stroke-width="3.500" stroke-linecap="round"/><circle cx="${x * 100}" cy="${y * 100}" r="${eye.photo ? 3 : 5}" fill="${eye.photo ? HEX[wantC()] : 'none'}" stroke="${eye.photo ? '#fff' : HEX[wantC()]}" stroke-width="${eye.photo ? .8 : 1.8}"/>` + (eye.photo ? eye.quad.map((q, i) => `<circle class="p" data-q="${i}" cx="${q[0] * 100}" cy="${q[1] * 100}" r="6.500"/>`).join('') : '');
+}
+// The picture under the frame, as a square: the middle of the video, or the whole photo.
+function grab() {
+  const S = eye.photo ? 960 : 360; scr.width = scr.height = S;
+  if (eye.photo) sx.drawImage(still2, 0, 0, S, S); else { const w = film.videoWidth, h = film.videoHeight, m = Math.min(w, h); if (!m) return null; sx.drawImage(film, (w - m) / 2, (h - m) / 2, m, m, 0, 0, S, S); }
+  const d = sx.getImageData(0, 0, S, S).data; if (eye.photo) return Scan.sample(d, S, eye.quad);
+  const r = Scan.find(d, S, square()); if (!r.cube) Object.assign(r, Scan.sample(d, S, square()), { cube: false, quad: square() }); return r;
+}
+function watch(run) {
+  if (run !== eye.run || eye.photo || !$('cam').open) return; const r = film.readyState > 1 && !document.hidden && grab();
+  if (r) {
+    const c = wantC(), h = r.rgb[4], fits = Scan.near(h, c), calm = eye.prev && r.rgb.every((v, i) => v.every((x, k) => Math.abs(x - eye.prev[i][k]) < 22)); eye.prev = r.rgb;
+    if (String(r.quad) !== String(eye.quad)) { eye.quad = r.quad; drawNet(); } // the frame takes hold of the cube
+    const now = performance.now(), ok = r.cube && fits; eye.good = ok && calm && now > eye.after ? eye.good + 1 : 0; $('lens').classList.toggle('ok', ok && now > eye.after);
+    if (now > eye.after) msg(ok ? 'ثبّت يدك…' : r.cube ? `المركز يبدو ${CN[Scan.guess(h)]}، والمطلوب ${CN[c]}.` : r.dark ? 'الإضاءة ضعيفة. اقترب من الضوء.' : 'املأ المربعات بوجه المكعب');
+    if (eye.good > 4) snap(r.rgb);
+  }
+  setTimeout(watch, 110, run);
+}
+function snap(rgb) {
+  eye.faces[ROUND[eye.side]] = rgb; eye.good = 0; eye.after = performance.now() + 900; click(); navigator.vibrate?.(35); const L = $('lens'); L.classList.remove('ok', 'snap'); void L.offsetWidth; L.classList.add('snap');
+  const left = ROUND.findIndex(f => !eye.faces[f]); if (left < 0) return readCube();
+  eye.side = left; eye.quad = square(); msg(eye.photo ? 'تم. حدّد الوجه التالي في هذه الصورة أو أضف غيرها.' : 'تم. أدر المكعب إلى الوجه التالي.'); drawEye();
+}
+$('camGo').onclick = () => { if (!eye.photo && !eye.stream) return $('camFile').click(); const r = grab(); if (r) snap(r.rgb); };
+$('camPic').onclick = () => $('camFile').click();
+$('camLive').onclick = () => { eye.photo = null; still2.hidden = true; eye.quad = square(); drawEye(); startEye(); };
+$('camFile').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return; let b; try { b = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { return msg('لم أستطع فتح هذه الصورة. جرّب صورة أخرى.'); }
+  const S = 1200, k = S / Math.max(b.width, b.height); still2.width = still2.height = S; still2.getContext('2d').drawImage(b, (S - b.width * k) / 2, (S - b.height * k) / 2, b.width * k, b.height * k);
+  eye.run++; stopEye(); eye.photo = 1; still2.hidden = false; eye.quad = square(); $('lens').classList.remove('ok'); msg(''); drawEye();
+};
+$('minis').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; eye.side = +b.dataset.i; eye.good = 0; eye.after = performance.now() + 500; drawEye(); });
+let grip = null; const spotOf = e => { const b = $('lens').getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
+$('lens').addEventListener('pointerdown', e => { if (!eye.photo) return; const p = spotOf(e), d = eye.quad.map(q => Math.hypot(q[0] - p[0], q[1] - p[1])), i = d.indexOf(Math.min(...d)); if (d[i] > .16) return; msg(''); grip = { i, o: [eye.quad[i][0] - p[0], eye.quad[i][1] - p[1]] }; $('lens').setPointerCapture(e.pointerId); });
+$('lens').addEventListener('pointermove', e => { if (!grip) return; const p = spotOf(e); eye.quad[grip.i] = p.map((x, k) => Math.min(.99, Math.max(.01, x + grip.o[k]))); drawNet(); });
+for (const t of ['pointerup', 'pointercancel']) $('lens').addEventListener(t, () => { grip = null; });
+async function readCube() {
+  const run = ++eye.run; stopEye(); drawEye(); msg('أقرأ الألوان…'); await loadSolver(); await wait(60); if (run !== eye.run) return;
+  const r = Scan.read(eye.faces, CubeSolver.parse); $('cam').close(); (store.real ||= {})[3] = r.fac; store.realOk = r.ok ? 1 : 0; save(); paintN = 3; if (mode === 'free') { keepFree(); origin = null; }
+  if (!r.ok) { mode = 'ready'; startPaint(); return toast('قرأت الألوان، لكن بعضها غير صحيح. قارنها بمكعبك وصحّحها.', 1); }
+  if (K.isSolved(r.fac, 3)) return mine();
+  mode = 'ready'; les = sc = null; busy = false; mask = null; light(); point(); toast(); build(r.fac, 3); look('home', 0); head();
+  deck({ say: 'هل هذا مكعبك؟', why: `${r.sure ? '' : 'لم أتأكد من بعض الألوان، فقارن بعناية. '}امسكه والأصفر فوق والأخضر أمامك، واسحب الشاشة لترى بقية الوجوه.`, keys: [['صحّح لونًا', 'brush', startPaint], ['صوّره', 'cam', openEye], ['نعم، ابدأ', '', mine, 'main']] });
 }
 
 /* ---------- path ---------- */
@@ -715,7 +876,7 @@ $('sizes').addEventListener('change', e => resize(+e.target.value));
 $('reset').onclick = () => mode === 'paint' ? lookFace(ROUND[side]) : look();
 const snd = () => $('snd').setAttribute('d', store.mute ? 'M17 9l5 6M22 9l-5 6' : 'M16.500 9a4 4 0 010 6M19 6.500a8 8 0 010 11'); $('mute').onclick = () => { store.mute = !store.mute; $('mute').setAttribute('aria-pressed', !store.mute); snd(); save(); click(); };
 addEventListener('keydown', e => {
-  if ($('dlg').open || e.ctrlKey && e.code !== 'KeyZ' || e.metaKey || e.altKey) return;
+  if ($('dlg').open || $('cam').open || e.ctrlKey && e.code !== 'KeyZ' || e.metaKey || e.altKey) return;
   if (e.code === 'KeyZ') return mode === 'free' ? freeUndo() : mode === 'lesson' && (sc.k === 'stage' || sc.k === 'full') && !sc.plan && undoMove();
   const f = K.L.indexOf(e.code.slice(3)); if (e.code.length !== 4 || f < 0) return; finish(); if (!canTurn()) return;
   const [a, l, q] = toAxis(K.real(f, hold), e.shiftKey ? -1 : 1); if (allow(a, l, q)) spin(a, l, q, 130, () => turned(a, l, q));

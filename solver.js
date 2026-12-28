@@ -187,7 +187,7 @@
     return { moves: n === 2 ? solve2(r.cube) : solve3(r.cube, budget) };
   }
 
-  self.CubeSolver = { solve, init: init3 };
+  self.CubeSolver = { solve, parse, init: init3 };
   if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
     onmessage = e => postMessage({ id: e.data.id, ...solve(e.data.n, e.data.col) });
     init3();
