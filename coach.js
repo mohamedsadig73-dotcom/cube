@@ -268,6 +268,8 @@
     const solved = f => [0, 1, 2, 3, 4, 5].every(k => SPOT.every(i => f[k * 9 + i] === f[k * 9]));
     const allPlaced = f => [0, 1, 2, 3].find(k => inPlace(run(f, U(k))).length === 4);
     const stage2 = f => solved(f) ? 8 : !layer(f) ? 2 : allPlaced(f) === undefined ? 6 : 7;
+    // How many of the four corners of a stage are done.
+    const have = (s, f) => s === 2 ? count(f, dc) : s === 6 ? Math.max(...[0, 1, 2, 3].map(k => inPlace(run(f, U(k))).length)) : uc.filter(c => f[c[0]] === 3).length;
     // Any cube, held so that as much white as possible is already right at the bottom.
     function upright2(f) {
       let best = null; const c = small(f);
@@ -303,7 +305,7 @@
     }
     function mix2() { let f = solvedFac(3); for (const m of scramble(3, 20)) f = turn(f, 3, m.a, m.l, m.q); return upright2(f); }
     function practice2(s) { for (;;) { let f = mix2(); while (stage2(f) < s) { const p = next2(f); f = grow(run(f, p.chunks.flatMap(c => c.alg), p.fr)); } if (stage2(f) === s) return f; } }
-    return { grow, small, layer, inPlace, solved, allPlaced, stage: stage2, next: next2, upright: upright2, mix: mix2, practice: practice2, colours, same };
+    return { have, grow, small, layer, inPlace, solved, allPlaced, stage: stage2, next: next2, upright: upright2, mix: mix2, practice: practice2, colours, same };
   })();
 
   self.Coach = { Two, AX, HOME, L, SIDE, at, turn, solvedFac, isSolved, parse, name, inv, real, run, look, upright, stage, STAGE, next, scramble, practice, goal, MASK, CASES, LESSONS, A, P, ID, MIX: { E, C, up, uc, fits, placed, count, U, rep, halves, sandwich, suneParts, cycleParts } };
