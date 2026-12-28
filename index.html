@@ -38,7 +38,9 @@ header{position:relative;z-index:2;padding:12px 16px 0;display:grid;gap:8px;widt
 .seg{display:flex;background:var(--deck);border-radius:14px;padding:4px;color:var(--on);flex:none}
 .seg button{min-height:40px;min-width:44px;padding:0 16px;border-radius:10px;font-weight:500}
 .seg [aria-pressed=true]{background:var(--key);color:var(--kink)}
-#now{display:grid;gap:7px;text-align:start;width:100%;min-height:44px;align-content:center}
+#nav{display:flex;align-items:center;gap:10px}#back{flex:none;width:44px;height:44px;border-radius:14px;background:var(--deck);color:var(--on);display:grid;place-items:center}#back svg{width:22px;height:22px}
+#nowT[data-more]::after{content:"";display:inline-block;width:7px;height:7px;margin-inline-start:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}
+#now{flex:1;display:grid;gap:7px;text-align:start;width:100%;min-height:44px;align-content:center}
 #now b{font-weight:600}#now span{font-size:14px}
 #now .t{display:flex;align-items:center;gap:8px;justify-content:space-between}#now .t>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#now .t b{flex:0 1 auto}#now .t span{flex:none}
 #now svg{width:18px;height:18px;flex:none}
@@ -51,7 +53,8 @@ header{position:relative;z-index:2;padding:12px 16px 0;display:grid;gap:8px;widt
 <header>
   <div class="row"><h1>مدرّب المكعب</h1>
     <nav class="seg" aria-label="الأقسام"><button id="tabLearn">تعلّم</button><button id="tabFree">العب</button></nav></div>
-  <button id="now" aria-haspopup="dialog"><span class="t"><b id="nowT"></b><span id="nowL"></span></span><span id="pips" aria-hidden="true"></span></button>
+  <div id="nav"><button id="back" aria-label="رجوع إلى ما قبلها" title="رجوع"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button id="now" aria-haspopup="dialog"><span class="t"><b id="nowT"></b><span id="nowL"></span></span><span id="pips" aria-hidden="true"></span></button></div>
   <div id="stats" hidden><span id="clock" role="timer" aria-label="الوقت"></span><div>الحركات<b id="cnt">0</b></div><div>أفضل زمن<b id="best"></b></div>
     <select id="sizes" aria-label="حجم المكعب"><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option><option value="5">5×5</option></select></div>
 </header>
@@ -382,11 +385,11 @@ let toastT; function toast(s = '', bad) { clearTimeout(toastT); $('toast').class
 const fmt = ms => { const c = Math.floor(ms / 10), s = Math.floor(c / 100), p = x => String(x).padStart(2, '0'); return `${Math.floor(s / 60)}:${p(s % 60)}.${p(c % 100)}`; };
 let clockS = ''; function clock() { const s = fmt(free.t); if (s === clockS) return; clockS = s; $('clock').innerHTML = [...s].map(c => `<i${/\d/.test(c) ? '' : ' class="p"'}>${c}</i>`).join(''); }
 function head() {
-  const lesson = mode !== 'free'; $('now').hidden = !lesson; $('stats').hidden = lesson;
+  const lesson = mode !== 'free'; $('nav').hidden = !lesson; $('nowT').toggleAttribute('data-more', mode === 'lesson' && !les.adhoc); $('stats').hidden = lesson;
   $('tabLearn').setAttribute('aria-pressed', store.tab === 'learn'); $('tabFree').setAttribute('aria-pressed', store.tab === 'free');
   if (mode === 'lesson') {
     $('nowT').textContent = les.adhoc ? les.t : `${les.L.two ? '\u20662×2\u2069 – ' : ''}الدرس ${numOf(les.L)}: ${les.t}`;
-    $('nowL').textContent = sc.k === 'full' ? (sc.top < 8 ? stageLesson(sc.plan ? sc.plan.s : sc.top).t : '') : les.adhoc ? '' : `الخطوة ${les.st + 1} من ${les.steps.length}`;
+    $('nowL').textContent = sc.k === 'full' ? (sc.top < 8 ? stageLesson(sc.plan ? sc.plan.s : sc.top).t : '') : les.adhoc ? '' : `الخطوة ${les.st + 1}/${les.steps.length}`;
     const st = sc.plan?.s ?? sc.top, [len, on] = sc.k === 'full' ? n === 2 ? [3, { 2: 0, 6: 1, 7: 2 }[st] ?? 3] : [8, st] : [les.steps.length, les.st + (sc.over && lastScene() ? 1 : 0)];
     $('pips').innerHTML = len > 1 ? Array.from({ length: len }, (_, i) => `<i class="${i < on ? 'd' : i === on ? 'c' : ''}"></i>`).join('') : '';
   } else if (mode === 'paint' || mode === 'ready') { $('nowT').textContent = 'مكعبك الحقيقي'; $('nowL').textContent = `\u2066${n}×${n}\u2069`; $('pips').innerHTML = ''; }
@@ -540,6 +543,17 @@ function sceneDone() {
   save(); draw();
 }
 const restep = () => enter(les.st, 0);
+// A step that was already passed is only being reviewed, so its test may be skipped.
+const skipKey = () => !les.adhoc && (store.done[les.id] || passed(les.id) > les.st) ? [['تخطَّ', 'next', () => !lastScene() ? enter(les.st, les.i + 1) : lastStep() ? openPath() : enter(les.st + 1, 0)]] : [];
+// One place back: the part before this one, then the step before it. False when there is nothing earlier.
+function goBack() {
+  if ($('dlg').open) { $('dlg').close(); return true; }
+  if (mode === 'paint' || mode === 'ready') { if (mode === 'paint') keepReal(); goFree(); return true; }
+  if (mode !== 'lesson') return false;
+  if (sc) sc.auto = false; if (les.adhoc) { leaveAdhoc(); return true; }
+  if (!les.i && !les.st) return false;
+  finish(); if (les.i) enter(les.st, les.i - 1); else enter(les.st - 1, 0); return true;
+}
 function draw() {
   if (mode === 'free') return drawFree(); if (mode !== 'lesson') return; head();
   const tag = les.adhoc ? null : [les.steps[les.st].t, phase(sc) + (sc.k === 'quiz' && !sc.over ? `: ${sc.good} من ${sc.n}` : ''), phase(sc) === 'اختبار'];
@@ -551,10 +565,10 @@ function draw() {
     const c = sc.plan.chunks[sc.plan.c], o = { tag, say: moveText(w.m.f, w.q), why: c.why, pic: { f: w.m.f, q: w.q }, chips: c.alg.length > 1 && { alg: c.alg, i: sc.plan.i } };
     if (sc.k === 'watch') return deck({ ...o, keys: [[sc.auto ? 'إيقاف' : 'تشغيل', sc.auto ? 'stop' : 'play', () => play()], ['جرّبها بنفسك', '', () => enter(les.st, les.i + 1), 'main']] });
     if (les.adhoc) return deck({ ...o, keys: [['إنهاء', 'x', leaveAdhoc], [sc.auto ? 'إيقاف' : 'تشغيل', sc.auto ? 'stop' : 'play', () => play()], ['نفّذها لي', '', showMe, 'main']] });
-    return deck({ ...o, keys: [['من جديد', 'again', () => enter(les.st, les.i)], ['نفّذها لي', 'show', showMe]] });
+    return deck({ ...o, keys: [['من جديد', 'again', () => enter(les.st, les.i)], ['نفّذها لي', 'show', showMe], ...skipKey()] });
   }
   const L = stageLesson(sc.k === 'stage' ? sc.s : Math.min(sc.top, 7));
-  deck({ tag, say: `وحدك الآن: ${L.t}`, why: L.rec, chips: L.key && { alg: K.parse(L.key), i: -1 }, keys: [['من جديد', 'again', () => enter(les.st, les.i)], ['تراجع', 'back', undoMove], ['تلميح', 'hint', hint]] });
+  deck({ tag, say: `وحدك الآن: ${L.t}`, why: L.rec, chips: L.key && { alg: K.parse(L.key), i: -1 }, keys: [['من جديد', 'again', () => enter(les.st, les.i)], ['تراجع', 'back', undoMove], ['تلميح', 'hint', hint], ...(sc.k === 'stage' ? skipKey() : [])] });
 }
 function drawQuiz(tag) {
   const again = ['أعد الشرح', 'teach', restep], w = want();
@@ -564,7 +578,7 @@ function drawQuiz(tag) {
     const all = sc.plan.chunks[0].alg; if (all.length > 1) o.chips = { alg: all, i: sc.plan.i, hide: true };
     if (sc.arrow) { o.say = moveText(w.m.f, w.q); o.why = 'تابع السهم حتى النهاية، ثم نجرّب مثالًا آخر.'; o.pic = { f: w.m.f, q: w.q }; }
   }
-  deck({ ...o, keys: [again, ...(sc.locked || sc.arrow ? [] : [['ساعدني', 'hint', help]]), ...(sc.q === 'until' && !w && !sc.locked ? [['أكّد', '', confirmTurn, 'main']] : [])] });
+  deck({ ...o, keys: [again, ...(sc.locked || sc.arrow ? [] : [['ساعدني', 'hint', help]]), ...(sc.locked || sc.arrow ? [] : skipKey()), ...(sc.q === 'until' && !w && !sc.locked ? [['أكّد', '', confirmTurn, 'main']] : [])] });
 }
 function drawOver(tag) {
   if (!lastScene()) { const nx = les.scenes[les.i + 1]; return deck({ tag, say: sc.k === 'watch' ? 'هل اتضحت الحركة؟' : 'أحسنت!', why: sc.k === 'watch' ? 'أعد المشاهدة كما تشاء، ثم جرّبها بإصبعك والسهم معك.' : phase(nx) === 'اختبار' ? 'الآن الاختبار: دون سهم. إن أخطأت نشرح لك ونعيد.' : '', keys: [[sc.k === 'watch' ? 'شاهد مرة أخرى' : 'إعادة', 'again', () => enter(les.st, les.i)], [phase(nx) === 'اختبار' ? 'ابدأ الاختبار' : 'جرّبها بنفسك', '', () => enter(les.st, les.i + 1), 'main']] }); }
@@ -692,6 +706,8 @@ $('path').addEventListener('click', e => {
 $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
 
 /* ---------- wiring ---------- */
+$('back').onclick = () => { if (!goBack()) openPath(); };
+addEventListener('cubeback', e => { if (goBack()) e.preventDefault(); }); // the phone's own back button, in the installed game
 $('now').onclick = () => { if (mode === 'lesson' && !les.adhoc) openPath(); };
 $('tabLearn').onclick = () => { if (store.tab === 'learn') return openPath(); finish(); if (sc) sc.auto = false; if (mode === 'free') keepFree(); openLesson(store.cur); };
 $('tabFree').onclick = () => { if (mode !== 'free' && store.tab === 'learn') { finish(); goFree(); } };
@@ -728,6 +744,10 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && performance.now() < 12000) location.reload(); });
 }
 navigator.storage?.persist?.();
+// The phone's back button goes one place back in the lessons before it leaves the game.
+let armed = false; const arm = () => { if (!armed) { armed = true; history.pushState(1, ''); } };
+addEventListener('click', arm);
+addEventListener('popstate', () => { armed = false; if (!dispatchEvent(new Event('cubeback', { cancelable: true }))) arm(); });
 const b = document.getElementById('install'); let ask = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; b.hidden = false; });
 addEventListener('appinstalled', () => { b.hidden = true; });
