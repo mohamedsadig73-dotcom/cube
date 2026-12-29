@@ -209,7 +209,7 @@
   const align = () => [
     { t: 'طابق حافتين', scenes: [
       card('أدر الصف العلوي وعُدّ', 'الصليب جاهز، لكن جوانبه قد لا تطابق المراكز. أدر الصف العلوي حتى تطابق حافتان مركزيهما. هذا ممكن دائمًا.', { make: () => { const f = twoOk(sideMix()); return { fac: f, lit: matched(f).map(i => topIdx[i]), mask: MASK[5] }; } }),
-      quiz(3, () => { const f = until(() => spinTop(sideMix()), f => count(f, up) !== 2 && [1, 2, 3].some(k => { const m = matched(run(f, U(k))); return m.length === 2 && m.includes(1); })); return { q: 'until', say: 'أدر حتى تطابق حافتان مركزيهما', why: 'اسحب خارج المكعب لترى الجوانب الأخرى، ثم أكّد.', fac: f, mask: MASK[5], until: g => count(g, up) === 2, because: 'نريد حافتين يطابق جانباهما المركزين تحتهما.' }; })] },
+      quiz(3, () => { const f = until(() => spinTop(sideMix()), f => count(f, up) !== 2 && [1, 2, 3].some(k => { const m = matched(run(f, U(k))); return m.length === 2 && m.includes(1); })); return { q: 'until', say: 'أدر حتى تطابق حافتان مركزيهما', walk: 1, why: 'السهمان على جانبي المكعب يريانك الجوانب الأخرى. ثم أكّد.', fac: f, mask: MASK[5], until: g => count(g, up) === 2, because: 'نريد حافتين يطابق جانباهما المركزين تحتهما.' }; })] },
     { t: 'متجاورتان أم متقابلتان؟', scenes: [
       card('المتجاورتان هما المطلوبتان', 'إن كانت الصحيحتان متجاورتين فخوارزمية واحدة تكفي. وإن كانتا متقابلتين فنفّذها مرة، ثم أعد البحث.', { make: () => { const f = until(() => twoOk(sideMix()), f => nextTo(matched(f))); return { fac: f, view: 'top', lit: matched(f).map(i => topIdx[i]), mask: MASK[5] }; } }),
       quiz(3, () => { const want = rnd(2), f = until(() => twoOk(sideMix()), f => nextTo(matched(f)) === !!want); return { q: 'ask', say: 'الحافتان المعلّمتان مطابقتان. كيف وضعهما؟', fac: f, view: 'top', lit: matched(f).map(i => topIdx[i]), mask: MASK[5], opts: [{ t: 'متجاورتان', ok: !!want }, { t: 'متقابلتان', ok: !want }], because: want ? 'بينهما ركن واحد، فهما متجاورتان.' : 'المركز بينهما، فهما متقابلتان.' }; })] },
@@ -305,7 +305,7 @@
     { t: 'ابحث عن واحدة صحيحة', scenes: [
       card('واحدة فقط، لا أكثر', 'أدر الصف العلوي وتوقف عندما تجد زاوية واحدة فقط في مكانها. إن وجدت الأربع كلها صحيحة فقد انتهت هذه المرحلة.', { make: () => { const f = unsure(), g = run(f, U(toOne(f))); return { fac: g, lit: [uc[Two.inPlace(g)[0]][0]] }; } }),
       ...show(() => { const f = unsure(), k = toOne(f), i = Two.inPlace(run(f, U(k)))[0]; return { fac: f, chunks: [{ alg: U(k), why: 'ندير الصف العلوي حتى تطابق زاوية واحدة ما تحتها.', lit: [run(ID, U(k))[uc[i][0]]] }] }; }),
-      quiz(2, () => ({ q: 'until', say: 'أدر حتى تصبح زاوية واحدة فقط في مكانها', why: 'اسحب خارج المكعب لترى كل الجوانب، ثم أكّد.', fac: unsure(), until: oneRight, because: 'نريد زاوية واحدة فقط لوناها مثل لوني التي تحتها.' }))] },
+      quiz(2, () => ({ q: 'until', say: 'أدر حتى تصبح زاوية واحدة فقط في مكانها', walk: 1, why: 'السهمان على جانبي المكعب يريانك كل الجوانب. ثم أكّد.', fac: unsure(), until: oneRight, because: 'نريد زاوية واحدة فقط لوناها مثل لوني التي تحتها.' }))] },
     { t: 'خوارزمية التدوير', scenes: [
       card('الصحيحة أمامك على اليمين', 'أمسك المكعب بحيث تكون الزاوية الصحيحة أمامك على اليمين. الخوارزمية تثبتها وتدوّر الثلاث الباقية، وهي نفسها المستخدمة في 3×3.', { key: K.A.cycle, make: () => ({ fac: undo(topRight(), P.cycle), lit: [8] }) }),
       ...show(() => ({ fac: undo(topRight(), P.cycle), chunks: parts(cycleParts('', [8])) })),

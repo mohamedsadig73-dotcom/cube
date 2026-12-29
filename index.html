@@ -66,6 +66,7 @@ main{position:relative}
 #cv:active{cursor:grabbing}
 .ic{position:absolute;top:8px;width:44px;height:44px;border-radius:14px;background:var(--deck);color:var(--on);display:grid;place-items:center}
 .ic svg{width:22px;height:22px}#reset{inset-inline-start:16px}#mute{inset-inline-end:16px}
+.go{top:auto;bottom:12px;width:52px;height:52px;touch-action:manipulation}.go[hidden]{display:none}.go svg{width:26px;height:26px}#goL{left:16px}#goR{right:16px}#goU{right:16px;bottom:72px}main:has(.go:not([hidden])) #toast{inset-inline:76px}
 #toast{position:absolute;inset-inline:16px;bottom:12px;display:grid;justify-items:center;pointer-events:none}
 #toast span{background:var(--deck);color:var(--on);border-radius:14px;padding:8px 16px;font-size:15px;max-width:44ch;text-align:center;text-wrap:balance}
 #toast span:empty{display:none}#toast.bad span{background:var(--hot);color:var(--hotink)}
@@ -80,10 +81,13 @@ main{position:relative}
     <rect x="-1500" y="318" width="3400" height="1400" fill="var(--floor)"/>
     <ellipse cx="200" cy="392" rx="150" ry="26" fill="var(--rim)"/><ellipse cx="200" cy="384" rx="150" ry="26" fill="var(--disc)"/><ellipse cx="200" cy="384" rx="98" ry="15" fill="var(--rim)" opacity=".55"/>
   </svg>
-  <canvas id="cv" tabindex="0" role="img" aria-label="مكعب ثلاثي الأبعاد. اسحب طبقة لتدويرها، واسحب خارج المكعب لتدويره كله."></canvas>
+  <canvas id="cv" tabindex="0" role="img" aria-label="مكعب ثلاثي الأبعاد. اسحب طبقة لتدويرها، واسحب خارج المكعب أو استخدم الأسهم لتديره كله."></canvas>
   <p id="wait">نجهّز المكعب…</p>
   <button class="ic" id="reset" aria-label="إعادة زاوية النظر" title="إعادة زاوية النظر"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg></button>
   <button class="ic" id="mute" aria-label="الصوت" title="الصوت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4z"/><path id="snd"/></svg></button>
+  <button class="ic go" id="goL" aria-label="أدر المكعب كله إلى اليسار" title="أدر المكعب كله إلى اليسار"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8c0 5-6 8-17 8M8 11.500L3.500 16 8 20.500"/></svg></button>
+  <button class="ic go" id="goR" aria-label="أدر المكعب كله إلى اليمين" title="أدر المكعب كله إلى اليمين"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8c0 5 6 8 17 8M16 11.500l4.500 4.500-4.500 4.500"/></svg></button>
+  <button class="ic go" id="goU" aria-label="انظر من أسفل أو من أعلى" title="انظر من أسفل أو من أعلى"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7.500 7.500L12 3l4.500 4.500M7.500 16.500L12 21l4.500-4.500"/></svg></button>
   <button id="mine" hidden></button>
   <button id="install" hidden>ثبّت اللعبة على جوالك</button>
   <div id="toast" role="status"><span></span></div>
@@ -289,11 +293,25 @@ const toFace = (a, l, q) => { if (l > 0 && l < n - 1) return null; const f = K.A
 
 /* view */
 const tilt = (x, y) => Q().setFromEuler(new T.Euler(rad(x), rad(y), 0));
-const VIEW = { home: tilt(28, -37), under: tilt(-30, -37), front: tilt(13, -13), top: tilt(58, -20) };
-const FACEQ = { 0: tilt(90, 0), 3: tilt(-90, 0), 2: Q(), 1: tilt(0, -90), 5: tilt(0, 180), 4: tilt(0, 90) };
-let hold = 0, viewTo = null, viewKey = 'home';
-function look(key = viewKey, fr = hold, jump) { viewKey = key; hold = fr; const q = VIEW[key].clone().multiply(tilt(0, -90 * fr)); if (jump || still) { root.quaternion.copy(q); viewTo = null; } else viewTo = q; dirty = true; }
-const lookFace = f => { viewTo = VIEW.front.clone().multiply(FACEQ[f]); };
+// The cube stands on a turntable: it turns about its own upright line and tips towards or away from him, but never leans sideways.
+const VIEW = { home: [28, -37], under: [-30, -37], front: [13, -13], top: [58, -20] }, FACEV = { 0: [77, 0], 3: [-77, 0], 2: [13, -13], 1: [13, -103], 5: [13, 167], 4: [13, 77] };
+let hold = 0, viewTo = null, viewKey = 'home', tip = 28, turn = -37;
+const stand = () => { root.quaternion.copy(tilt(tip, turn)); dirty = true; };
+function go(p, y, jump) { y += 360 * Math.round((turn - y) / 360); if (jump || still) { tip = p; turn = y; viewTo = null; stand(); } else viewTo = [p, y]; }
+const rest = () => mode === 'paint' ? FACEV[ROUND[side]] : [VIEW[viewKey][0], VIEW[viewKey][1] - 90 * hold];
+function look(key = viewKey, fr = hold, jump) { viewKey = key; hold = fr; go(VIEW[key][0], VIEW[key][1] - 90 * fr, jump); }
+const lookFace = f => go(...FACEV[f]);
+// While a named move is expected ("the right column"), the view belongs to the lesson: he may peek, and it returns when he lets go.
+// The same while his real cube must stay in step with the picture.
+const heldView = () => mode === 'lesson' && !!sc && (!!sc.plan || sc.q === 'until' && !sc.walk || !!sc.rest || les.adhoc === 'mine' && sc.k === 'card');
+// After a drag the cube always comes to rest upright on one of its sides: a quarter turn further, seen from above or from below.
+function letGo(cancel) {
+  const [p0, y0] = rest(), dp = tip - p0, dy = turn - y0 - 360 * Math.round((viewTurn - y0) / 360), P = Math.abs(dp), Y = Math.abs(dy);
+  const side4 = !cancel && Y > 20 && Y >= P ? Math.sign(dy) * Math.ceil((Y - 20) / 90) : 0, up = !cancel && P > 18 && P > Y ? Math.sign(dp) : 0;
+  if (mode === 'paint') { let f = ROUND[side]; if (f === 0 || f === 3) { if (up === (f ? 1 : -1)) f = 2; } else f = up ? up > 0 ? 0 : 3 : [2, 1, 5, 4][([2, 1, 5, 4].indexOf(f) - side4 + 8) % 4]; const to = ROUND.indexOf(f); if (to !== side) { side = to; drawPaint(); } return lookFace(f); }
+  if (heldView()) return look(); look(up < 0 ? 'under' : up > 0 && viewKey === 'under' ? 'home' : viewKey, (hold - side4 + 8) % 4);
+}
+let viewTurn = 0; // where the turntable stood when the finger came down
 
 /* arrow that wraps the layer to turn */
 const arrow = new T.Group(), ink = new T.MeshBasicMaterial({ color: '#ff4f93' }), edge = new T.MeshBasicMaterial({ color: '#2b0214', side: T.BackSide });
@@ -331,7 +349,7 @@ let last = 0;
 function frame(t) {
   const dt = Math.min(t - last, 100); last = t; if ($('cam').open) return requestAnimationFrame(frame); // the camera needs the phone's full speed
   if (anim) { anim.t += dt; const k = Math.min(1, anim.t / anim.ms); if (k >= 1) finish(); else pose(anim.list, anim.a, anim.from + (anim.to - anim.from) * ease(k)); }
-  if (viewTo) { root.quaternion.slerp(viewTo, 1 - Math.exp(-dt / 90)); if (root.quaternion.angleTo(viewTo) < .004) { root.quaternion.copy(viewTo); viewTo = null; } dirty = true; }
+  if (viewTo) { const k = 1 - Math.exp(-dt / 90), [p, y] = viewTo; tip += (p - tip) * k; turn += (y - turn) * k; if (Math.hypot(p - tip, y - turn) < .25) { tip = p; turn = y; viewTo = null; } stand(); }
   if (aim) { aimArrow(t); if (!anim && !drag && !still) pose(layer(aim.a, aim.l), aim.a, Math.sign(aim.q) * .34 * sway(t)); dirty = true; }
   if (frames.length && !still) { const k = 1 + .035 * Math.sin(t / 210); for (const m of frames) m.scale.set(k * unit, k * unit, 1); dirty = true; }
   if (bits.length) { bits = bits.filter(m => { m.v.y -= 11 * dt / 1000; m.position.addScaledVector(m.v, dt / 1000); m.rotation.x += m.r.x * dt / 1000; m.rotation.y += m.r.y * dt / 1000; if (m.position.y > -7) return true; world.remove(m); }); dirty = true; }
@@ -370,14 +388,14 @@ cv.addEventListener('pointermove', e => {
   if (ptr.kind === 'turn' && drag) {
     const g = drag.sg * (dx * drag.d[0] + dy * drag.d[1]) / drag.len ** 2 / 1.2, dt = Math.max(1, e.timeStamp - drag.tt);
     drag.v = drag.v * .5 + (g - drag.ang) / dt * .5; drag.tt = e.timeStamp; drag.ang = g; pose(drag.list, drag.a, g);
-  } else if (ptr.kind === 'look' && ptr.moved > 5) {
-    viewTo = null; const k = 3.4 / Math.min(cv.clientWidth, cv.clientHeight);
-    root.quaternion.premultiply(Q().setFromEuler(new T.Euler((e.clientY - ptr.ly) * k, (e.clientX - ptr.lx) * k, 0))).normalize(); dirty = true;
+  } else if (ptr.kind === 'look' && ptr.moved > 9) {
+    if (!ptr.on) { ptr.on = 1; const [p, y] = viewTo || [tip, turn]; tip = p; turn = y; viewTo = null; viewTurn = turn; } // start from the resting place, not from halfway
+    const k = 190 / Math.min(cv.clientWidth, cv.clientHeight); tip = Math.max(-78, Math.min(78, tip + (e.clientY - ptr.ly) * k)); turn += (e.clientX - ptr.lx) * k; stand();
   }
   ptr.lx = e.clientX; ptr.ly = e.clientY;
 });
 function lift(e) {
-  if (!ptr || e.pointerId !== ptr.id) return; const p = ptr; ptr = null;
+  if (!ptr || e.pointerId !== ptr.id) return; const p = ptr; ptr = null; if (p.on) return letGo(e.type === 'pointercancel');
   if (p.kind === 'turn' && drag) {
     const d = drag; drag = null; let q = Math.round(d.ang / (Math.PI / 2));
     if (e.type === 'pointercancel') q = 0; else if (!q && (Math.abs(d.ang) > .3 || Math.abs(d.v) > .0022 && Math.abs(d.ang) > .1)) q = Math.sign(d.ang);
@@ -399,7 +417,7 @@ const svg = k => k ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const facePic = c => Array.isArray(c) ? `<svg viewBox="0 0 38 38" aria-hidden="true">${c.map((x, i) => `<rect x="${2 + i % 2 * 18}" y="${2 + (i >> 1) * 18}" width="16" height="16" rx="3.500" fill="${HEX[x]}"/>`).join('')}</svg>` : `<svg viewBox="0 0 38 38" aria-hidden="true">${[0, 1, 2].flatMap(i => [0, 1, 2].map(j => `<rect class="t" x="${1 + j * 12}" y="${1 + i * 12}" width="11" height="11" rx="2.500"${i === 1 && j === 1 ? ` style="fill:${HEX[c]};opacity:1"` : ''}/>`)).join('')}</svg>`; // a face known by its centre
 let keyFns = [], keySig = '';
 // keys: [label, icon, action, 'main'?]
-function deck({ say = '', why = '', chips, keys, pal, pic, tag, opts }) {
+function deck({ say = '', why = '', chips, keys, pal, pic, tag, opts }) { const fixedV = mode === 'paint' || heldView(); for (const id of ['goL', 'goR', 'goU']) $(id).hidden = fixedV;
   $('tag').hidden = !tag; if (tag) { $('tagT').textContent = tag[0]; $('tagP').textContent = tag[1]; $('tagP').className = tag[2] ? 't' : ''; }
   $('opts').hidden = !opts; if (opts) { $('opts').className = opts.some(o => o.t.length > 18) ? 'long' : opts.every(o => o.t.length < 3) ? 'tiny' : ''; $('opts').innerHTML = opts.map((o, i) => `<button data-o="${i}" class="${o.mark || ''}">${o.c === undefined ? '' : `<i style="background:${HEX[o.c]}"></i>`}${o.t}</button>`).join(''); }
   $('pic').hidden = !pic; $('text').className = pic ? 'p' : ''; if (pic) $('pic').innerHTML = pic.c === undefined ? movePic(pic) : facePic(pic.c);
@@ -460,6 +478,7 @@ function enter(st, i) {
     if (p) { sc.plan = { ...p, face: p.fr ? 1 : 0 }; sc.arrow = true; if (p.fr) look('home', p.fr); spot(); aimNext(); }
   } else if (sc.k === 'do' || sc.k === 'watch') setPlan({ fr: sc.fr || 0, chunks: sc.chunks }); else if (sc.lvl === 0) setPlan(lab().next(f, 0));
   save(); draw(); if (sc.k === 'watch') play(900);
+  if (sc.lvl === 2 && !store.spun) { store.spun = 1; toast('السهمان في الأسفل يديران المكعب كله.'); }
 }
 // Puts a cube on the stand: its colours, what is dimmed, which piece is framed, and from where we look.
 function setup(f, o) { mask = null; build(f, o.size || 3); if (o.mask) setMask(o.mask); look(o.view || 'home', o.fr || 0); light(o.lit, o.fr || 0); }
@@ -475,7 +494,7 @@ function setPlan(p, note = '') {
 }
 const spot = () => { const p = sc.plan, l = p.chunks[p.c].lit; if (l && !p.i) light(l, p.fr); };
 const want = () => { const p = sc?.plan; return p ? { m: p.chunks[p.c].alg[p.i], f: K.real(p.chunks[p.c].alg[p.i].f, p.fr), q: p.rem } : null; };
-function aimNext() { const w = want(); if (w && root.quaternion.angleTo(VIEW.home.clone().multiply(tilt(0, -90 * hold))) > .8) look('home', hold); if (w && sc.arrow && !sc.plan.face) point(...toAxis(w.f, w.q)); else point(); }
+function aimNext() { const w = want(); if (w && (viewKey === 'under' || hold !== sc.plan.fr)) look('home', sc.plan.fr); if (w && sc.arrow && !sc.plan.face) point(...toAxis(w.f, w.q)); else point(); }
 const canTurn = () => !busy && (mode === 'free' || mode === 'lesson' && !!sc && !sc.over && !sc.locked && !sc.rest && !sc.plan?.face && sc.k !== 'card' && sc.k !== 'watch' && sc.q !== 'tap' && sc.q !== 'ask');
 
 // May this turn stand? Where one move is expected, a wrong turn springs back and the reason is shown.
@@ -656,7 +675,7 @@ async function freeUndo() { if (busy || free.hist.length <= free.scr) return; bu
 function drawFree() {
   head(); const w = free.won;
   deck({ say: w ? (w[2] ? 'رقم قياسي جديد!' : 'انحل المكعب!') : busy ? 'نخلط المكعب…' : free.phase === 'idle' ? 'اخلط المكعب وابدأ' : 'اسحب أي طبقة لتدويرها',
-    why: w ? `حللته في ${w[0]} و${steps(w[1])}.${free.assist ? ' استخدمت المساعدة، فلم يُحتسب ضمن الأرقام.' : ''}` : 'اسحب خارج المكعب لتراه من جهة أخرى.',
+    why: w ? `حللته في ${w[0]} و${steps(w[1])}.${free.assist ? ' استخدمت المساعدة، فلم يُحتسب ضمن الأرقام.' : ''}` : 'السهمان في الأسفل يديران المكعب كله لتراه من جهة أخرى.',
     keys: [['خلط جديد', '', shuffle, 'main'], ['تراجع', 'back', freeUndo], ...(n < 4 ? [['تلميح', 'hint', freeHint]] : []), ...(n < 4 ? [['علّمني', 'teach', teachHere]] : []), ['حل سريع', 'bolt', quick], ['مكعبي', 'brush', startPaint]] });
 }
 /* fast solver runs beside the page */
@@ -892,7 +911,8 @@ $('now').onclick = () => { if (mode === 'lesson' && !les.adhoc) openPath(); };
 $('tabLearn').onclick = () => { if (store.tab === 'learn') return openPath(); finish(); if (sc) sc.auto = false; if (mode === 'free') keepFree(); openLesson(store.cur); };
 $('tabFree').onclick = () => { if (mode !== 'free' && store.tab === 'learn') { finish(); goFree(); } };
 $('sizes').addEventListener('change', e => resize(+e.target.value));
-$('reset').onclick = () => mode === 'paint' ? lookFace(ROUND[side]) : look();
+$('reset').onclick = () => mode === 'paint' ? lookFace(ROUND[side]) : heldView() ? look() : look(sc?.view || 'home', sc?.fr || 0);
+$('goL').onclick = () => look(viewKey, (hold + 1) % 4); $('goR').onclick = () => look(viewKey, (hold + 3) % 4); $('goU').onclick = () => look(viewKey === 'under' ? 'home' : 'under');
 const snd = () => $('snd').setAttribute('d', store.mute ? 'M17 9l5 6M22 9l-5 6' : 'M16.500 9a4 4 0 010 6M19 6.500a8 8 0 010 11'); $('mute').onclick = () => { store.mute = !store.mute; $('mute').setAttribute('aria-pressed', !store.mute); snd(); save(); click(); };
 addEventListener('keydown', e => {
   if ($('dlg').open || $('cam').open || e.ctrlKey && e.code !== 'KeyZ' || e.metaKey || e.altKey) return;
