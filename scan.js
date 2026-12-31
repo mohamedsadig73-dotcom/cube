@@ -6,16 +6,33 @@
   const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
   const cube = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
   // Colour with the brightness taken out: scaled to full brightness first, then green-red and blue-yellow.
+  // Strong light washes a colour out and keeps its direction, so the square root of its strength is used: pale and full orange stay close.
   function hue(rgb) {
     let c = rgb.map(lin); const m = Math.max(...c, .002); c = c.map(v => v / m);
     const x = cube((c[0] * .4124 + c[1] * .3576 + c[2] * .1805) / .9505), y = cube(c[0] * .2126 + c[1] * .7152 + c[2] * .0722), z = cube((c[0] * .0193 + c[1] * .1192 + c[2] * .9505) / 1.089);
-    return [500 * (x - y), 200 * (y - z), 35 * y];
+    const a = 500 * (x - y), b = 200 * (y - z), k = 9 / Math.sqrt(Math.hypot(a, b) + 6); return [a * k, b * k, 20 * y];
   }
-  const TYPICAL = [[236, 238, 242], [196, 38, 42], [38, 150, 62], [222, 212, 32], [240, 124, 28], [48, 88, 188]].map(hue); // white red green yellow orange blue
   const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  // How the six colours look, white red green yellow orange blue, in shade and in strong light, on the two kinds of cube:
+  // with stickers on black, and of coloured plastic all through. In between, a colour moves along the line from one to the other.
+  const KINDS = [
+    [[[205, 208, 212], [248, 250, 255]], [[140, 26, 28], [232, 92, 92]], [[24, 104, 42], [50, 186, 78]], [[140, 136, 10], [246, 240, 60]], [[150, 66, 14], [254, 172, 88]], [[36, 62, 132], [70, 116, 214]]],
+    [[[130, 138, 122], [246, 250, 246]], [[128, 28, 48], [245, 149, 168]], [[33, 129, 28], [72, 244, 124]], [[140, 144, 12], [244, 248, 110]], [[200, 72, 38], [255, 187, 136]], [[18, 96, 112], [45, 221, 248]]]
+  ].map(k => k.map(([p, q]) => [hue(p), hue(q)]));
+  const put0 = (h, [p, q]) => { const d = [0, 1, 2].map(i => q[i] - p[i]), l = d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1, t = Math.max(0, Math.min(1, [0, 1, 2].reduce((s, i) => s + (h[i] - p[i]) * d[i], 0) / l)); return [0, 1, 2].map(i => p[i] + d[i] * t); }; // nearest place on that line
+  const off = (h, seg) => gap(h, put0(h, seg)), away = (h, c) => Math.min(...KINDS.map(k => off(h, k[c])));
+  // Gives every sticker a colour, each colour equally often. Room light shifts all of it, so the lines are moved after what was seen, a little at a time.
+  function sort(h, kind, each, mids) {
+    let segs = kind, who, price; const total = each * 6;
+    for (let round = 0; round < 6; round++) {
+      price = h.map(x => segs.map(s => off(x, s))); who = assign(price.map(r => Array.from({ length: total }, (_, j) => r[j / each | 0]))).map(j => j / each | 0);
+      segs = kind.map((seg, c) => { const mine = h.filter((_, i) => who[i] === c); if (mids) mine.push(mids[c]); const move = mean(mine.map(x => { const p = put0(x, seg); return x.map((v, i) => v - p[i]); })).map(v => v * .8); return seg.map(p => p.map((v, i) => v + move[i])); });
+    }
+    return { who, price, cost: who.reduce((s, c, k) => s + price[k][c], 0) };
+  }
   const mean = l => [0, 1, 2].map(i => l.reduce((s, v) => s + v[i], 0) / l.length);
   // A first guess for one sticker alone, for showing while the camera is open.
-  const guess = rgb => { const h = hue(rgb); let b = 0; TYPICAL.forEach((t, i) => { if (gap(h, t) < gap(h, TYPICAL[b])) b = i; }); return b; };
+  const guess = rgb => { const h = hue(rgb); let b = 0; for (let c = 1; c < 6; c++) if (away(h, c) < away(h, b)) b = c; return b; };
 
   // Cheapest way to give each row its own column (Hungarian method).
   function assign(cost) {
@@ -38,12 +55,7 @@
   function read(faces, parse) {
     const h = faces.map(f => f.map(hue)), rest = [];
     for (let f = 0; f < 6; f++) for (let i = 0; i < 9; i++) if (i !== 4) rest.push([f, i]);
-    let proto = TYPICAL.map((t, c) => mean([t, h[HOME.indexOf(c)][4], h[HOME.indexOf(c)][4]])), who, price;
-    for (let round = 0; round < 4; round++) {
-      price = rest.map(([f, i]) => proto.map(p => gap(h[f][i], p)));
-      who = assign(price.map(r => Array.from({ length: 48 }, (_, j) => r[j / 8 | 0]))).map(j => j / 8 | 0);
-      proto = proto.map((_, c) => mean([h[HOME.indexOf(c)][4], ...rest.map(([f, i], k) => who[k] === c ? h[f][i] : null).filter(Boolean)]));
-    }
+    const mids = [0, 1, 2, 3, 4, 5].map(c => h[HOME.indexOf(c)][4]), views = KINDS.map(k => sort(rest.map(([f, i]) => h[f][i]), k, 8, mids)).sort((x, y) => x.cost - y.cost);
     const grid = w => { const g = HOME.map(c => Array(9).fill(c)); rest.forEach(([f, i], k) => { g[f][i] = w[k]; }); return g; };
     const join = (g, r) => g.flatMap((face, f) => TURN[r[f]].map(i => face[i]));
     const straight = [0, 0, 0, 0, 0, 0], ways = [];
@@ -52,7 +64,8 @@
     const real = c => !parse(3, c).error;
     const held = g => { const hits = []; for (const r of ways) { if (hits.length && r.filter(Boolean).length > hits[0].filter(Boolean).length) break; if (real(join(g, r))) hits.push(r); } return hits; };
 
-    let g = grid(who), hits = held(g); if (hits.length) return { fac: join(g, hits[0]), ok: true, sure: hits.length === 1, turned: hits[0].filter(Boolean).length, fixed: 0 };
+    for (const v of views) { const g = grid(v.who), hits = held(g); if (hits.length) return { fac: join(g, hits[0]), ok: true, sure: hits.length === 1 && v === views[0], turned: hits[0].filter(Boolean).length, fixed: 0 }; }
+    const { who, price } = views[0], g = grid(who);
     // Something was misread. Try exchanging the two stickers that lose least by it, then the next, then two exchanges at once.
     const swaps = []; for (let a = 0; a < 48; a++) for (let b = a + 1; b < 48; b++) if (who[a] !== who[b]) swaps.push([price[a][who[b]] + price[b][who[a]] - price[a][who[a]] - price[b][who[b]], a, b]);
     swaps.sort((x, y) => x[0] - y[0]); const near = swaps.slice(0, 90), tries = near.map(s => [s]);
@@ -75,14 +88,10 @@
   SLIPS.sort((a, b) => a[0] - b[0]);
   // faces: six lists of four [r, g, b], face order U R F D L B as the learner holds his cube.
   function readSmall(faces) {
-    const h = faces.flat().map(hue); let proto = TYPICAL, who, price;
-    for (let round = 0; round < 6; round++) {
-      price = h.map(x => proto.map(p => gap(x, p))); who = assign(price.map(r => Array.from({ length: 24 }, (_, j) => r[j / 4 | 0]))).map(j => j / 4 | 0);
-      proto = proto.map((_, c) => mean([...h.filter((_, i) => who[i] === c), TYPICAL[c]]));
-    }
+    const views = KINDS.map(k => sort(faces.flat().map(hue), k, 4)).sort((x, y) => x.cost - y.cost), { who, price } = views[0];
     const put = (w, [, o, t]) => o.flatMap((f, at) => TURN2[t[at]].map(i => w[f * 4 + i]));
     const held = (w, most = 9) => { let hits = [], cost; for (const s of SLIPS) { if (s[0] > most || hits.length && s[0] > cost) break; const c = put(w, s); if (whole(c)) { cost = s[0]; if (!hits.some(x => x.join() === c.join())) hits.push(c); } } return hits.length ? { fac: hits[0], one: hits.length === 1, cost } : null; };
-    const first = held(who); if (first) return { fac: first.fac, ok: true, sure: first.one && first.cost < 1.5, turned: first.cost, fixed: 0 };
+    for (const v of views) { const first = held(v.who); if (first) return { fac: first.fac, ok: true, sure: first.one && first.cost < 1.5 && v === views[0], turned: first.cost, fixed: 0 }; }
     const swaps = []; for (let a = 0; a < 24; a++) for (let b = a + 1; b < 24; b++) if (who[a] !== who[b]) swaps.push([price[a][who[b]] + price[b][who[a]] - price[a][who[a]] - price[b][who[b]], a, b]);
     swaps.sort((x, y) => x[0] - y[0]); const tries = swaps.slice(0, 80).map(s => [s]);
     for (let i = 0; i < 14; i++) for (let j = i + 1; j < 14; j++) if (new Set([swaps[i][1], swaps[i][2], swaps[j][1], swaps[j][2]]).size === 4) tries.push([swaps[i], swaps[j]]);
@@ -108,12 +117,12 @@
     }
     const darkest = (u, v) => { let m = 255; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) m = Math.min(m, light(px(u + a * .012, v + b * .012))); return m; };
     let lines = 0; for (let u = 1; u < N; u++) for (let v = 1; v < N; v++) { const near = [0, 1].flatMap(a => [0, 1].map(b => lum[(v - 1 + b) * N + u - 1 + a])); if (darkest(u / N, v / N) < .55 * near.reduce((s, x) => s + x) / 4) lines++; }
-    const all = mid(lum.slice()); return { rgb, cube: (N === 2 ? even > 3 && lines > 0 : even > 7 && lines > 2) && all > 28, dark: all < 45 };
+    const all = mid(lum.slice()); return { rgb, even, cube: (N === 2 ? even > 3 && lines > 0 : even > 7 && lines > 2) && all > 28, dark: all < 45 };
   }
   // Looks for the face near the frame: a little moved, turned, nearer or farther. Black lines must run between and around the cells.
   const LINES = { 2: [], 3: [] }, RIM = { 2: [], 3: [] }, ON = { 2: [.13, .25, .37, .63, .75, .87], 3: [1 / 6, 1 / 2, 5 / 6] }, NEED = { 2: [7, 13], 3: [8, 6] };
   for (const N of [2, 3]) for (let i = 0; i <= N; i++) for (const v of ON[N]) (i % N ? LINES : RIM)[N].push([i / N, v], [v, i / N]);
-  function find(data, S, quad, N = 3) {
+  function findLines(data, S, quad, N) {
     const cx = (quad[0][0] + quad[2][0]) / 2, cy = (quad[0][1] + quad[2][1]) / 2, w = quad[1][0] - quad[0][0]; let best = null;
     const lum = (x, y) => { const i = 4 * (Math.min(S - 1, Math.max(0, y * S | 0)) * S + Math.min(S - 1, Math.max(0, x * S | 0))); return .3 * data[i] + .59 * data[i + 1] + .11 * data[i + 2]; };
     const rate = (k, dx, dy, t) => {
@@ -127,9 +136,27 @@
     const { k, dx, dy, t, inner, rim } = best, c = Math.cos(t) * w * k, n = Math.sin(t) * w * k, q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => [cx + dx + (u - .5) * c - (v - .5) * n, cy + dy + (u - .5) * n + (v - .5) * c]);
     const r = sample(data, S, q, N); return { ...r, cube: r.cube && inner > NEED[N][0] && rim > NEED[N][1], quad: q };
   }
+  // A cube of coloured plastic has no lines. There the face is where every cell is of one colour right up to its edges, and where that ends all around.
+  const RING = [[-.36, -.36], [0, -.41], [.36, -.36], [.41, 0], [.36, .36], [0, .41], [-.36, .36], [-.41, 0]];
+  function findPlain(data, S, quad, N) {
+    const cx = (quad[0][0] + quad[2][0]) / 2, cy = (quad[0][1] + quad[2][1]) / 2, w = quad[1][0] - quad[0][0], idx = (x, y) => 4 * (Math.min(S - 1, Math.max(0, y * S | 0)) * S + Math.min(S - 1, Math.max(0, x * S | 0))); let best = null;
+    const unlike = (i, j) => { const a = data[i], b = data[i + 1], c = data[i + 2], x = data[j], y = data[j + 1], z = data[j + 2]; return (Math.abs(a - x) + Math.abs(b - y) + Math.abs(c - z)) / (60 + a + b + c); };
+    const rate = (k, dx, dy, t) => {
+      const c = Math.cos(t) * w * k / N, n = Math.sin(t) * w * k / N, at = (u, v) => idx(cx + dx + (u - N / 2) * c - (v - N / 2) * n, cy + dy + (u - N / 2) * n + (v - N / 2) * c);
+      let score = 0; for (let i = 0; i < N * N; i++) { const u = i % N + .5, v = (i / N | 0) + .5, m = at(u, v); for (const [a, b] of RING) score += Math.min(.5, unlike(m, at(u + a, v + b))); }
+      let end = 0; for (let i = 0; i < N; i++) for (const [u, v, x, y] of [[i + .5, .3, i + .5, -.13], [i + .5, N - .3, i + .5, N + .13], [.3, i + .5, -.13, i + .5], [N - .3, i + .5, N + .13, i + .5]]) if (unlike(at(u, v), at(x, y)) > .16) end++;
+      score = score / (N * N * 8) - .012 * end / N; if (!best || score < best.score) best = { score, end, k, dx, dy, t };
+    };
+    for (const k of [1.12, 1.04, .96, .88, .8, .72]) for (let i = -4; i < 5; i++) for (let j = -4; j < 5; j++) for (const t of [-.12, -.06, 0, .06, .12]) rate(k, i * .024, j * .024, t);
+    for (const g of [1, .5]) { const b = { ...best }; for (const k of [-.03, 0, .03]) for (const i of [-.01, 0, .01]) for (const j of [-.01, 0, .01]) for (const t of [-.03, 0, .03]) rate(b.k + k * g, b.dx + i * g, b.dy + j * g, b.t + t * g); }
+    const { score, end, k, dx, dy, t } = best, c = Math.cos(t) * w * k, n = Math.sin(t) * w * k, q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => [cx + dx + (u - .5) * c - (v - .5) * n, cy + dy + (u - .5) * n + (v - .5) * c]);
+    const r = sample(data, S, q, N), names = r.rgb.map(guess), odd = r.rgb.filter((x, i) => away(hue(x), names[i]) > 26).length;
+    return { ...r, cube: r.even >= N * N - (N > 2) && (N > 2 ? score < .075 && end > 7 && odd < 2 : score < .055 && end > 6 && !odd) && new Set(names).size > 1 && !r.dark, quad: q, score, end, odd };
+  }
+  function find(data, S, quad, N = 3) { const r = findLines(data, S, quad, N); return r.cube ? r : findPlain(data, S, quad, N); }
   // Could this be colour c? Room light shifts colours, so a near miss is accepted.
-  const near = (rgb, c) => { const h = hue(rgb), g = guess(rgb); return g === c || gap(h, TYPICAL[c]) < 1.5 * gap(h, TYPICAL[g]) + 6; };
+  const near = (rgb, c) => { const h = hue(rgb), g = guess(rgb); return g === c || away(h, c) < 1.5 * away(h, g) + 6; };
   // Are these the same stickers, seen a moment later?
   const same = (a, b) => a.every((x, i) => gap(hue(x), hue(b[i])) < 26);
-  self.Scan = { read, readSmall, whole, same, guess, near, warp, sample, find, hue, gap, TYPICAL, HOME };
+  self.Scan = { read, readSmall, whole, same, guess, near, warp, sample, find, hue, gap, HOME };
 })();
